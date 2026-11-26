@@ -1,0 +1,125 @@
+@page "/compraaccesorios/listaccesoriosforcompraaccesorios"
+@inject IAppForSEIIAPIClient apiservice
+@inject CompraAccesoriosStateContainer compraState
+@inject NavigationManager navigation
+@* @attribute [Authorize] *@
+
+<PageTitle>Comprar accesorios</PageTitle>
+
+<div class="container">
+    <h3>Selecciona accesorios para comprar</h3>
+
+    @if (errorMessage != null)
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    <div class="row mb-3">
+        <div class="input-group">
+            <input type="text" class="form-control" placeholder="Nombre..." @bind="nombre" id="nombreAccesorio" />
+            <select class="form-select" @bind="categoria" id="selectCategoria">
+                <option value="All">Todas las categorías</option>
+                <option value="Boquillas">Boquillas</option>
+                <option value="BasesImpresion">Bases de impresión</option>
+                <option value="Herramientas">Herramientas</option>
+                <option value="KitsLimpieza">Kits de limpieza</option>
+                <option value="Repuestos">Repuestos</option>
+            </select>
+            <button class="btn btn-primary" @onclick="SearchAccesorios" id="SearchButton">Search</button>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            @if (accesorios == null)
+            {
+                <p>Cargando…</p>
+            }
+            else if (!accesorios.Any())
+            {
+                <div class="alert alert-warning">No hay accesorios que cumplan los filtros.</div>
+            }
+            else
+            {
+                <table class="table table-striped table-hover" id="TableOfAccesorios">
+                    <thead>
+                        <tr><th>Nombre</th><th>Categoría</th><th>Compatibilidad</th><th>Disponibles</th><th>Precio</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in accesorios)
+                        {
+                            <tr>
+                                <td>@a.Nombre</td>
+                                <td>@a.Categoria</td>
+                                <td>@a.Compatibilidad</td>
+                                <td>@a.CantidadDisponible</td>
+                                <td>@a.Precio €</td>
+                                <td>
+                                    <button class="btn btn-primary btn-sm" id="accesorioToBuy_@a.Nombre"
+                                            @onclick="() => AddAccesorio(a)">Add</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+
+        <div class="col-md-4">
+            <h5>Carrito</h5>
+            @if (!compraState.Lineas.Any())
+            {
+                <p class="text-muted">El carrito está vacío.</p>
+            }
+            @foreach (var linea in compraState.Lineas)
+            {
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span>@linea.Nombre x @linea.Cantidad = @linea.Subtotal €</span>
+                    <button class="btn btn-outline-secondary btn-sm" id="AccesorioSelected_@linea.Nombre"
+                            @onclick="() => RemoveLinea(linea)">Quitar</button>
+                </div>
+            }
+            <p class="fw-bold" id="TotalPrice">Total: @compraState.PrecioTotal €</p>
+        </div>
+    </div>
+
+    <div class="row mt-3">
+        <div>
+            <button class="btn btn-primary" id="BuyButton"
+                    disabled="@(!compraState.Lineas.Any())" @onclick="GoToCreate">Comprar accesorios</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private ICollection<Accesorio3DForGetDTO>? accesorios;
+    private string? nombre;
+    private string categoria = "All";
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync() => await SearchAccesorios();
+
+    private async Task SearchAccesorios()
+    {
+        errorMessage = null;
+        try
+        {
+            accesorios = await apiservice.GetAccesorios3DAsync(
+                string.IsNullOrWhiteSpace(nombre) ? null : nombre,
+                categoria == "All" ? null : categoria);
+        }
+        catch (ApiException)
+        {
+            accesorios = new List<Accesorio3DForGetDTO>();
+        }
+        catch (HttpRequestException)
+        {
+            accesorios = new List<Accesorio3DForGetDTO>();
+            errorMessage = "No se pudo conectar con la API.";
+        }
+    }
+
+    private void AddAccesorio(Accesorio3DForGetDTO a) => compraState.AddAccesorio(a);
+    private void RemoveLinea(LineaCarrito l) => compraState.RemoveLinea(l);
+    private void GoToCreate() => navigation.NavigateTo("/compraaccesorios/createrental");
+}
