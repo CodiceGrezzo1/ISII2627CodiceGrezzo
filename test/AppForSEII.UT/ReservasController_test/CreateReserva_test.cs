@@ -77,20 +77,33 @@ public class CreateReserva_test : AppForSEII4SqliteUT
         var detalle = Assert.IsType<ReservaDetailDTO>(createdResult.Value);
         Assert.Equal(detalle.Id, Assert.IsType<int>(createdResult.RouteValues!["id"]));
         Assert.InRange(detalle.FechaReserva, antes, despues);
-        Assert.Equal("Elena", detalle.NombreCliente);
-        Assert.Equal("Navarro Martínez", detalle.ApellidosCliente);
-        Assert.Equal("Calle Mayor 1, Albacete", detalle.DireccionFacturacion);
-        Assert.Equal(MetodoPago.paypal, detalle.MetodoPago);
+
         // 1 hora x 2.50 + 3 horas x 4.00
-        Assert.Equal(14.50m, detalle.PrecioTotal);
-        Assert.Equal(2, detalle.Lineas.Count);
+        var expectedDetails = new ReservaDetailDTO(
+            detalle.Id,
+            detalle.FechaReserva,
+            "Elena",
+            "Navarro Martínez",
+            "Calle Mayor 1, Albacete",
+            14.50m,
+            MetodoPago.paypal,
+            new List<LineaReservaDTO>
+            {
+                new LineaReservaDTO(Impresora1Id, "Ender 3", "V2", TipoImpresora.Filamento, "Impresora de filamento",
+                    0.15m, 2.50m, TiempoReserva.UnaHora, 2.50m),
+                new LineaReservaDTO(Impresora2Id, "Anycubic Photon", "Mono X", TipoImpresora.Resina, "Impresora de resina",
+                    0.20m, 4.00m, TiempoReserva.TresHoras, 12.00m)
+            }
+        );
+
+        Assert.Equal(expectedDetails, detalle);
 
         // La reserva y sus líneas se han guardado en la base de datos
         using var contextoNuevo = CreateContext();
         var guardada = await contextoNuevo.ReservasImpresora.Include(r => r.Lineas).SingleAsync();
-        Assert.Equal("1", guardada.ClienteId);
-        Assert.Equal(14.50m, guardada.PrecioTotal);
-        Assert.Equal(2, guardada.Lineas.Count);
+        Assert.Equal(
+            ("1", 14.50m, 2),
+            (guardada.ClienteId, guardada.PrecioTotal, guardada.Lineas.Count));
     }
 
     [Theory]
@@ -117,10 +130,23 @@ public class CreateReserva_test : AppForSEII4SqliteUT
         // Assert
         var createdResult = Assert.IsType<CreatedAtActionResult>(result);
         var detalle = Assert.IsType<ReservaDetailDTO>(createdResult.Value);
-        var linea = Assert.Single(detalle.Lineas);
-        Assert.Equal(tiempo, linea.TiempoReserva);
-        Assert.Equal(subtotalEsperado, linea.PrecioSubtotal);
-        Assert.Equal(subtotalEsperado, detalle.PrecioTotal);
+
+        var expectedDetails = new ReservaDetailDTO(
+            detalle.Id,
+            detalle.FechaReserva,
+            "Elena",
+            "Navarro Martínez",
+            "Calle Mayor 1, Albacete",
+            subtotalEsperado,
+            MetodoPago.paypal,
+            new List<LineaReservaDTO>
+            {
+                new LineaReservaDTO(Impresora1Id, "Ender 3", "V2", TipoImpresora.Filamento, "Impresora de filamento",
+                    0.15m, 2.50m, tiempo, subtotalEsperado)
+            }
+        );
+
+        Assert.Equal(expectedDetails, detalle);
     }
 
     public static IEnumerable<object[]> ErroresDeValidacion()

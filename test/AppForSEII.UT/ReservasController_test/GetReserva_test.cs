@@ -80,23 +80,21 @@ public class GetReserva_test : AppForSEII4SqliteUT
         var okResult = Assert.IsType<OkObjectResult>(result);
         var detalle = Assert.IsType<ReservaDetailDTO>(okResult.Value);
 
-        Assert.Equal(_reservaId, detalle.Id);
-        Assert.Equal(new DateTime(2026, 11, 5, 10, 0, 0), detalle.FechaReserva);
-        Assert.Equal("Elena", detalle.NombreCliente);
-        Assert.Equal("Navarro Martínez", detalle.ApellidosCliente);
-        Assert.Equal("Calle Mayor 1, Albacete", detalle.DireccionFacturacion);
-        Assert.Equal(5.00m, detalle.PrecioTotal);
-        Assert.Equal(MetodoPago.paypal, detalle.MetodoPago);
+        var expectedDetails = new ReservaDetailDTO(
+            _reservaId,
+            new DateTime(2026, 11, 5, 10, 0, 0),
+            "Elena",
+            "Navarro Martínez",
+            "Calle Mayor 1, Albacete",
+            5.00m,
+            MetodoPago.paypal,
+            new List<LineaReservaDTO>
+            {
+                new LineaReservaDTO(1, "Ender 3", "V2", TipoImpresora.Filamento, "Impresora de filamento",
+                    0.15m, 2.50m, TiempoReserva.DosHoras, 5.00m)
+            }
+        );
 
-        var linea = Assert.Single(detalle.Lineas);
-        Assert.Equal(1, linea.ImpresoraId);
-        Assert.Equal("Ender 3", linea.ImpresoraNombre);
-        Assert.Equal("V2", linea.ImpresoraModelo);
-        Assert.Equal(TipoImpresora.Filamento, linea.ImpresoraTipo);
-        Assert.Equal("Impresora de filamento", linea.ImpresoraDescripcion);
-        Assert.Equal(0.15m, linea.PrecioKilovatioHora);
-        Assert.Equal(2.50m, linea.PrecioReserva);
-        Assert.Equal(TiempoReserva.DosHoras, linea.TiempoReserva);
-        Assert.Equal(5.00m, linea.PrecioSubtotal);
+        Assert.Equal(expectedDetails, detalle);
     }
 }
