@@ -25,5 +25,35 @@ namespace AppForSEII.API.DTOs.ReservaDTOs
             MetodoPago = metodoPago;
             Lineas = lineas;
         }
+
+        public override bool Equals(object? obj)
+        {
+            return obj is ReservaDetailDTO dto &&
+                Id == dto.Id &&
+                FechaReserva == dto.FechaReserva &&
+                NombreCliente == dto.NombreCliente &&
+                ApellidosCliente == dto.ApellidosCliente &&
+                DireccionFacturacion == dto.DireccionFacturacion &&
+                PrecioTotal == dto.PrecioTotal &&
+                MetodoPago == dto.MetodoPago &&
+                Lineas.SequenceEqual(dto.Lineas);
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(
+                HashCode.Combine(
+                    Id,
+                    FechaReserva,
+                    NombreCliente,
+                    ApellidosCliente,
+                    DireccionFacturacion,
+                    PrecioTotal,
+                    MetodoPago
+                ),
+                Lineas.Aggregate(0, (hash, linea) => HashCode.Combine(hash, linea.GetHashCode()))
+            );
+        }
+
     }
 }
