@@ -28,5 +28,37 @@ namespace AppForSEII.API.DTOs.ReservaDTOs
             TiempoReserva = tiempoReserva;
             PrecioSubtotal = precioSubtotal;
         }
+
+        public override bool Equals(object? obj)
+        {
+            return obj is LineaReservaDTO dto &&
+                ImpresoraId == dto.ImpresoraId &&
+                ImpresoraNombre == dto.ImpresoraNombre &&
+                ImpresoraModelo == dto.ImpresoraModelo &&
+                ImpresoraTipo == dto.ImpresoraTipo &&
+                ImpresoraDescripcion == dto.ImpresoraDescripcion &&
+                PrecioKilovatioHora == dto.PrecioKilovatioHora &&
+                PrecioReserva == dto.PrecioReserva &&
+                TiempoReserva == dto.TiempoReserva &&
+                PrecioSubtotal == dto.PrecioSubtotal;
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(
+                HashCode.Combine(
+                    ImpresoraId,
+                    ImpresoraNombre,
+                    ImpresoraModelo,
+                    ImpresoraTipo,
+                    ImpresoraDescripcion,
+                    PrecioKilovatioHora,
+                    PrecioReserva,
+                    TiempoReserva
+                ),
+                PrecioSubtotal
+            );
+        }
+
     }
 }

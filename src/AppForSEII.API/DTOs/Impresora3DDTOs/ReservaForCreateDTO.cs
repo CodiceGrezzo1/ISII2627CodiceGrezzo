@@ -39,5 +39,31 @@ namespace AppForSEII.API.DTOs.ReservaDTOs
         public MetodoPago MetodoPago { get; set; }
 
         public IList<LineaReservaForCreateDTO> Lineas { get; set; } = new List<LineaReservaForCreateDTO>();
+
+
+        public override bool Equals(object? obj)
+        {
+            return obj is ReservaForCreateDTO dto &&
+                ClienteUserName == dto.ClienteUserName &&
+                NombreCliente == dto.NombreCliente &&
+                ApellidosCliente == dto.ApellidosCliente &&
+                DireccionFacturacion == dto.DireccionFacturacion &&
+                MetodoPago == dto.MetodoPago &&
+                Lineas.SequenceEqual(dto.Lineas);
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(
+                HashCode.Combine(
+                    ClienteUserName,
+                    NombreCliente,
+                    ApellidosCliente,
+                    DireccionFacturacion,
+                    MetodoPago
+                ),
+                Lineas.Aggregate(0, (hash, linea) => HashCode.Combine(hash, linea.GetHashCode()))
+            );
+        }
     }
 }
