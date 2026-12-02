@@ -35,12 +35,12 @@
         <div class="d-flex justify-content-between">
             <div><b>Piezas seleccionadas:</b> @encargo.LineasEncargo.Count</div>
             <div>
-                <button class="btn btn-outline-primary" id="showEncargoCart" @onclick="@ToggleEncargoCart">
+                <button type="button" class="btn btn-outline-primary" id="showEncargoCart" @onclick="@ToggleEncargoCart">
                     Carrito: @encargoState.PrecioTotal €
                 </button>
             </div>
             @* Desactivo el botón de encargar si todavía no he añadido ninguna pieza *@
-            <button class="btn btn-primary" id="Encargar" @onclick="@EncargarPiezas" disabled="@encargarButtonDisabled">
+            <button type="button" class="btn btn-primary" id="Encargar" @onclick="@EncargarPiezas" disabled="@encargarButtonDisabled">
                 Encargar piezas
             </button>
         </div>
@@ -54,8 +54,8 @@
             <div class="input-group-prepend">
                 <span class="input-group-text">Nombre</span>
             </div>
-            @* Vinculo este input al filtro de nombre *@
-            <input type="text" class="form-control" @bind="nombreFiltro" id="piezaNombre" placeholder="Nombre de la pieza..." />
+            @* Actualizo nombreFiltro al instante mientras escribo para que funcione en un solo clic *@
+            <input type="text" class="form-control" @bind="nombreFiltro" @bind:event="oninput" id="piezaNombre" placeholder="Nombre de la pieza..." />
 
             <div class="input-group-prepend">
                 <span class="input-group-text">Categoría</span>
@@ -83,7 +83,7 @@
 
             <div class="input-group-append">
                 @* Lanzo la búsqueda con los filtros elegidos *@
-                <button class="btn btn-outline-primary" id="searchPiezas" @onclick="@SearchPiezas">
+                <button type="button" class="btn btn-outline-primary" id="searchPiezas" @onclick="@SearchPiezas">
                     Search
                 </button>
             </div>
@@ -94,7 +94,7 @@
     <div class="d-flex justify-content-between mt-3">
         <div class="container-fluid">
             @* Si no hay piezas disponibles, aviso al usuario; si hay, pinto la tabla *@
-           @if (piezas is null || piezas.Count == 0)
+            @if (piezas is null || piezas.Count == 0)
             {
                 <p><em>There are no piezas 3D available</em></p>
             }
@@ -119,7 +119,7 @@
                                     <td>@pieza.Categoria</td>
                                     <td>
                                         @* Añado la pieza seleccionada al estado del encargo *@
-                                        <button class="btn btn-outline-secondary" id="piezaToAdd_@pieza.Nombre" @onclick="@(() => AddPieza(pieza))">
+                                        <button type="button" class="btn btn-outline-secondary" id="piezaToAdd_@pieza.Nombre" @onclick="@(() => AddPieza(pieza))">
                                             Add
                                         </button>
                                     </td>
@@ -259,15 +259,15 @@
             }
 
             piezas = await apiservice.GetPiezas3DAsync(
-                string.IsNullOrWhiteSpace(nombreFiltro) ? null : nombreFiltro,
+                string.IsNullOrWhiteSpace(nombreFiltro) ? null : nombreFiltro.Trim(),
                 categoria);
         }
-        catch (ApiException)
+        catch (Exception ex)
         {
+            logger.LogError(ex, "Error al buscar las piezas 3D");
             piezas = new List<Pieza3DForListDTO>();
             messageError = "Error al buscar las piezas 3D.";
         }
-        StateHasChanged();
     }
 
     // 4. ACTIONS
