@@ -1,0 +1,145 @@
+@page "/compraaccesorios/createrental"
+@using System.ComponentModel.DataAnnotations
+@inject IAppForSEIIAPIClient apiservice
+@inject CompraAccesoriosStateContainer compraState
+@inject NavigationManager navigation
+@* @attribute [Authorize] *@
+
+<PageTitle>Datos de la compra</PageTitle>
+
+<div class="container">
+    <h3>Datos de la compra</h3>
+
+    @if (errorMessage != null)
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    <div class="row">
+        <div class="col-md-8">
+            <EditForm Model="form" OnValidSubmit="OpenDialog">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="mb-3">
+                    <label class="form-label">Email del cliente</label>
+                    <InputText class="form-control" @bind-Value="form.UserNameCliente" id="UserNameCliente" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Nombre</label>
+                    <InputText class="form-control" @bind-Value="form.NombreCliente" id="NombreCliente" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Apellidos</label>
+                    <InputText class="form-control" @bind-Value="form.ApellidosCliente" id="ApellidosCliente" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Dirección de envío</label>
+                    <InputText class="form-control" @bind-Value="form.DireccionEnvio" id="DireccionEnvio" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Teléfono</label>
+                    <InputText class="form-control" @bind-Value="form.NumeroTelefono" id="NumeroTelefono" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Método de pago</label>
+                    <InputSelect class="form-select" @bind-Value="form.MetodoPago" id="MetodoPago">
+                        @foreach (var m in Enum.GetValues<MetodoPago>())
+                        {
+                            <option value="@m">@m</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <button type="submit" class="btn btn-primary" id="SubmitCompra">Comprar accesorios</button>
+            </EditForm>
+        </div>
+
+        <div class="col-md-4">
+            <h5>Resumen</h5>
+            @foreach (var l in compraState.Lineas)
+            {
+                <p>@l.Nombre x @l.Cantidad = @l.Subtotal €</p>
+            }
+            <p class="fw-bold">Total: @compraState.PrecioTotal €</p>
+        </div>
+    </div>
+</div>
+
+<Dialog Show="showDialog" Title="Confirmar compra"
+        Message="@($"¿Confirmas la compra por {compraState.PrecioTotal} €?")"
+        OnClose="OnDialogClosed" />
+
+@code {
+    private CompraForm form = new();
+    private bool showDialog;
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        if (!compraState.Lineas.Any())
+            navigation.NavigateTo("/compraaccesorios/listaccesoriosforcompraaccesorios");
+    }
+
+    private void OpenDialog() => showDialog = true;
+
+    private async Task OnDialogClosed(bool confirmed)
+    {
+        showDialog = false;
+        if (!confirmed) return;
+
+        try
+        {
+            var dto = new CompraAccesoriosForCreateDTO
+            {
+                UserNameCliente = form.UserNameCliente,
+                NombreCliente = form.NombreCliente,
+                ApellidosCliente = form.ApellidosCliente,
+                DireccionEnvio = form.DireccionEnvio,
+                NumeroTelefono = form.NumeroTelefono,
+                MetodoPago = form.MetodoPago,
+                Lineas = compraState.Lineas.Select(l => new LineaCompraAccesorioDTO
+                {
+                    NombreAccesorio = l.Nombre,
+                    Cantidad = l.Cantidad,
+                    PrecioUnitario = (double)l.PrecioUnidad          // si el cliente usa decimal, quita el (double)
+                }).ToList()
+            };
+
+            var creada = await apiservice.CreateCompraAccesoriosAsync(dto);
+            compraState.ClearCarrito();
+            navigation.NavigateTo($"/compraaccesorios/detailsrental?CompraID={creada.Id}");
+        }
+        catch (ApiException ex)
+        {
+            errorMessage = $"Error al crear la compra: {ex.Message}";
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "No se pudo conectar con la API.";
+        }
+    }
+
+    public class CompraForm
+    {
+        [Required(ErrorMessage = "Indica el email del cliente")]
+        [EmailAddress(ErrorMessage = "El email no es válido")]
+        public string UserNameCliente { get; set; } = "";
+
+        [Required(ErrorMessage = "Indica tu nombre")]
+        public string NombreCliente { get; set; } = "";
+
+        [Required(ErrorMessage = "Indica tus apellidos")]
+        public string ApellidosCliente { get; set; } = "";
+
+        [Required(ErrorMessage = "Indica la dirección de envío")]
+        [StringLength(100, MinimumLength = 10, ErrorMessage = "La dirección debe tener entre 10 y 100 caracteres")]
+        public string DireccionEnvio { get; set; } = "";
+
+        [Required(ErrorMessage = "Indica el teléfono")]
+        [Phone(ErrorMessage = "El teléfono no es válido")]
+        public string NumeroTelefono { get; set; } = "";
+
+        public MetodoPago MetodoPago { get; set; } = Enum.GetValues<MetodoPago>().First();
+    }
+}
