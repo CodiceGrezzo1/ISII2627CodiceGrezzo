@@ -1,0 +1,59 @@
+@page "/compraaccesorios/detailsrental"
+@inject IAppForSEIIAPIClient apiservice
+@* @attribute [Authorize] *@
+
+<PageTitle>Detalle de la compra</PageTitle>
+
+<div class="container">
+    <h3>Compra realizada</h3>
+
+    @if (errorMessage != null)
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+    else if (compra == null)
+    {
+        <p>Cargando…</p>
+    }
+    else
+    {
+        <p>Número de compra: <span id="CompraId">@compra.Id</span></p>
+        <p>Cliente: @compra.NombreCliente @compra.ApellidosCliente</p>
+        <p>Dirección de envío: @compra.DireccionEnvio</p>
+        <p>Teléfono: @compra.NumeroTelefono</p>
+        <p>Método de pago: @compra.MetodoPago</p>
+        <p class="fw-bold">Total: @compra.PrecioTotal €</p>
+    }
+
+    <a class="btn btn-outline-secondary mt-3" id="BackToList"
+       href="/compraaccesorios/listaccesoriosforcompraaccesorios">Volver a accesorios</a>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public int CompraID { get; set; }
+
+    private CompraAccesoriosForGetDTO? compra;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (CompraID <= 0)
+        {
+            errorMessage = "No se ha indicado ninguna compra.";
+            return;
+        }
+
+        try
+        {
+            compra = await apiservice.GetCompraAccesoriosAsync(CompraID);
+        }
+        catch (ApiException)
+        {
+            errorMessage = "No se pudo cargar la compra.";
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "No se pudo conectar con la API.";
+        }
+    }
+}
