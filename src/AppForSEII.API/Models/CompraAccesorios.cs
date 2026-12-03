@@ -32,7 +32,7 @@ public class CompraAccesorios
 
     public MetodoPago MetodoPago { get; set; }
     
-    public required Cliente Cliente { get; set; }
+    public required ApplicationUser Cliente { get; set; }
     
     public List<LineaCompraAccesorio> LineasCompraAccesorio { get; set; }
 
@@ -48,7 +48,7 @@ public class CompraAccesorios
     }
 
     // 2. Constructor parametrizado para facilitar la creación de instancias
-    public CompraAccesorios(string nombreCliente, string apellidosCliente, string direccionEnvio, string numeroTelefono, decimal precioTotal, MetodoPago metodoPago, Cliente cliente)
+    public CompraAccesorios(string nombreCliente, string apellidosCliente, string direccionEnvio, string numeroTelefono, decimal precioTotal, MetodoPago metodoPago, ApplicationUser cliente)
     {
         FechaCompra = DateTime.Now;
         NombreCliente = nombreCliente;

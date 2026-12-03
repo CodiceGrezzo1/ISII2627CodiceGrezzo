@@ -54,7 +54,7 @@ namespace AppForSEII.API.Controllers
             if (compraDTO.Lineas.Count == 0)
                 ModelState.AddModelError("Lineas", "Error! Debes incluir al menos un accesorio en la compra");
 
-            var cliente = _context.Users.OfType<Cliente>()
+            var cliente = _context.Users
                 .FirstOrDefault(c => c.UserName == compraDTO.UserNameCliente);
             if (cliente == null)
                 ModelState.AddModelError("Cliente", "Error! El nombre de usuario no está registrado");
