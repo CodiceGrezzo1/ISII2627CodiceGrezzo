@@ -100,6 +100,7 @@
                 MetodoPago = form.MetodoPago,
                 Lineas = compraState.Lineas.Select(l => new LineaCompraAccesorioDTO
                 {
+                    AccesorioId = l.AccesorioId,
                     NombreAccesorio = l.Nombre,
                     Cantidad = l.Cantidad,
                     PrecioUnitario = (double)l.PrecioUnidad          // si el cliente usa decimal, quita el (double)
