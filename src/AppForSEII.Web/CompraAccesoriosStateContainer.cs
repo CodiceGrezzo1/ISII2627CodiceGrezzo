@@ -28,7 +28,7 @@ public class CompraAccesoriosStateContainer
                 Nombre = a.Nombre,
                 Cantidad = 1,
                 Disponibles = a.CantidadDisponible,
-                PrecioUnidad = (decimal)a.Precio      // vale si Precio es double o decimal
+                PrecioUnidad = (decimal)a.Precio
             });
         }
         else if (existente.Cantidad < existente.Disponibles)
