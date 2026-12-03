@@ -1,0 +1,279 @@
+@* Defino la ruta de esta página para seleccionar piezas 3D *@
+@page "/encargoimpresion/seleccionarpiezas3d"
+@* Activo InteractiveServer para que respondan los clics, filtros y cambios en pantalla *@
+@rendermode InteractiveServer
+@* Importo los DTOs y el cliente generado de la API *@
+@using AppForSEII.Web
+@using AppForSEII.Web.API
+@* Importo autorización para proteger la vista *@
+@using Microsoft.AspNetCore.Authorization
+
+@* Inyecto el logger, el cliente de la API, mi state container y la navegación *@
+@inject ILogger<Seleccionarpiezas3d> logger
+@inject AppForSEIIAPIClient apiservice
+@inject EncargoImpresionStateContainer encargoState
+@inject NavigationManager navigation
+
+@* Exijo que el usuario haya iniciado sesión para entrar aquí *@
+@attribute [Authorize]
+
+<!-- 1. HEADER -->
+<PageTitle>Seleccionar piezas 3D</PageTitle>
+<h3>Seleccionar piezas 3D</h3>
+
+<div class="container-fluid">
+    <div class="row">
+        @* Muestro este aviso si ocurre algún error o falta seleccionar material *@
+        @if (!string.IsNullOrEmpty(messageError))
+        {
+            <div class="row alert alert-danger" role="alert" id="MessageError">
+                @messageError
+            </div>
+        }
+
+        @* Barra superior con el contador de piezas, el botón del carrito y el botón de continuar *@
+        <div class="d-flex justify-content-between">
+            <div><b>Piezas seleccionadas:</b> @encargo.LineasEncargo.Count</div>
+            <div>
+                <button type="button" class="btn btn-outline-primary" id="showEncargoCart" @onclick="@ToggleEncargoCart">
+                    Carrito: @encargoState.PrecioTotal €
+                </button>
+            </div>
+            @* Desactivo el botón de encargar si todavía no he añadido ninguna pieza *@
+            <button type="button" class="btn btn-primary" id="Encargar" @onclick="@EncargarPiezas" disabled="@encargarButtonDisabled">
+                Encargar piezas
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. FILTERS -->
+    <div class="row">
+        <p></p>
+        <h5>Filter Piezas 3D</h5>
+        <div class="input-group">
+            <div class="input-group-prepend">
+                <span class="input-group-text">Nombre</span>
+            </div>
+            @* Actualizo nombreFiltro al instante mientras escribo para que funcione en un solo clic *@
+            <input type="text" class="form-control" @bind="nombreFiltro" @bind:event="oninput" id="piezaNombre" placeholder="Nombre de la pieza..." />
+
+            <div class="input-group-prepend">
+                <span class="input-group-text">Categoría</span>
+            </div>
+            @* Vinculo este desplegable al filtro de categoría *@
+            <select class="form-select" @bind="categoriaFiltro" id="selectCategoria">
+                <option value="">Todas</option>
+                <option value="Decoracion">Decoracion</option>
+                <option value="MiniaturasYMaquetas">MiniaturasYMaquetas</option>
+                <option value="Repuestos">Repuestos</option>
+                <option value="HerramientasYAccesorios">HerramientasYAccesorios</option>
+            </select>
+
+            <div class="input-group-prepend">
+                <span class="input-group-text">Material</span>
+            </div>
+            @* Selecciono aquí el material con el que quiero añadir las piezas *@
+            <select class="form-select" @bind="materialSeleccionadoId" id="selectMaterial">
+                @foreach (var mat in materiales)
+                {
+                    @* Ajusto mat.Id y mat.Nombre según el DTO de material que use en el proyecto *@
+                    <option value="@mat.Id">@mat.Nombre</option>
+                }
+            </select>
+
+            <div class="input-group-append">
+                @* Lanzo la búsqueda con los filtros elegidos *@
+                <button type="button" class="btn btn-outline-primary" id="searchPiezas" @onclick="@SearchPiezas">
+                    Search
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. RESULTS -->
+    <div class="d-flex justify-content-between mt-3">
+        <div class="container-fluid">
+            @* Si no hay piezas disponibles, aviso al usuario; si hay, pinto la tabla *@
+            @if (piezas is null || piezas.Count == 0)
+            {
+                <p><em>There are no piezas 3D available</em></p>
+            }
+            else
+            {
+                <div class="mh-100 table-responsive">
+                    <table class="table table-condensed table-hover" id="TableOfPiezas">
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Peso</th>
+                                <th>Categoría</th>
+                                <th>Añadir</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var pieza in piezas)
+                            {
+                                <tr id="PiezaData_@pieza.Nombre">
+                                    <td>@pieza.Nombre</td>
+                                    <td>@pieza.Peso</td>
+                                    <td>@pieza.Categoria</td>
+                                    <td>
+                                        @* Añado la pieza seleccionada al estado del encargo *@
+                                        <button type="button" class="btn btn-outline-secondary" id="piezaToAdd_@pieza.Nombre" @onclick="@(() => AddPieza(pieza))">
+                                            Add
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        @* Muestro el panel lateral del carrito cuando el usuario lo abre *@
+        @if (showEncargoCart)
+        {
+            <div class="col-md-3">
+                <div class="d-grid gap-2">
+                    <h4>Encargo Cart</h4>
+                    @foreach (LineaEncargoForCreateDTO linea in encargo.LineasEncargo)
+                    {
+                        var info = ObtenerInfoLinea(linea);
+                        @* Al pulsar sobre una línea en el carrito, la quito de la selección *@
+                        <button type="button" class="btn btn-outline-secondary" id="LineaSelected_@linea.Pieza3DID" @onclick="@(() => RemoveLineaEncargo(linea))">
+                            @info.Nombre (@info.PrecioUnidad € x @linea.Cantidad)
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    // PROPERTIES
+    // Guardo aquí la lista de piezas devuelta por la API
+    private ICollection<Pieza3DForListDTO>? piezas { get; set; } = new List<Pieza3DForListDTO>();
+    private string? nombreFiltro;
+    private string? categoriaFiltro;
+
+    // Cambio "dynamic" por el DTO real de material cuando conecte su carga desde la API
+    private ICollection<dynamic> materiales { get; set; } = new List<dynamic>();
+    private int materialSeleccionadoId;
+
+    // Acceso directo al encargo guardado en mi StateContainer
+    private EncargoImpresionForCreateDTO encargo => encargoState.Encargo;
+    private string messageError = "";
+    private bool encargarButtonDisabled => encargo.LineasEncargo.Count == 0;
+    private bool showEncargoCart = false;
+
+    // Guardo nombre y precio por clave "piezaId_materialId" para mostrarlos y quitarlos bien en el carrito
+    private Dictionary<string, (string Nombre, decimal PrecioUnidad)> detalleLineas = new();
+
+    // Alterno si se ve o no el carrito lateral
+    private void ToggleEncargoCart()
+    {
+        showEncargoCart = !showEncargoCart;
+    }
+
+    // Recupero el nombre y el precio unitario asociados a una línea del encargo
+    private (string Nombre, decimal PrecioUnidad) ObtenerInfoLinea(LineaEncargoForCreateDTO linea)
+    {
+        string clave = $"{linea.Pieza3DID}_{linea.MaterialId}";
+        if (detalleLineas.TryGetValue(clave, out var info))
+        {
+            return info;
+        }
+        return ($"Pieza #{linea.Pieza3DID}", 0m);
+    }
+
+    // Valido el material, calculo el precio unitario y meto la pieza en el StateContainer
+    private void AddPieza(Pieza3DForListDTO pieza)
+    {
+        if (materialSeleccionadoId <= 0)
+        {
+            messageError = "Selecciona un material antes de añadir una pieza.";
+            return;
+        }
+
+        messageError = "";
+        decimal precioUnidad = CalcularPrecioUnidad(pieza, materialSeleccionadoId);
+
+        string clave = $"{pieza.Id}_{materialSeleccionadoId}";
+        detalleLineas[clave] = (pieza.Nombre ?? $"Pieza #{pieza.Id}", precioUnidad);
+
+        encargoState.AddPiezaToEncargo(pieza, materialSeleccionadoId, precioUnidad, 1);
+    }
+
+    // Quito la línea del StateContainer y actualizo su información auxiliar
+    private void RemoveLineaEncargo(LineaEncargoForCreateDTO linea)
+    {
+        string clave = $"{linea.Pieza3DID}_{linea.MaterialId}";
+        decimal precioUnidad = detalleLineas.TryGetValue(clave, out var info) ? info.PrecioUnidad : 0m;
+
+        encargoState.RemoveLineaEncargo(linea, precioUnidad);
+        detalleLineas.Remove(clave);
+
+        if (encargo.LineasEncargo.Count == 0)
+        {
+            showEncargoCart = true;
+        }
+    }
+
+    // Calculo el precio unitario de la pieza (ajustar según el precio del material en el proyecto)
+    private decimal CalcularPrecioUnidad(Pieza3DForListDTO pieza, int materialId)
+    {
+        return Convert.ToDecimal(pieza.Peso) * 1m;
+    }
+
+    // Al cargar la página por primera vez, cargo materiales (cuando esté el endpoint) y busco las piezas
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Aquí cargaré los materiales desde la API cuando tenga el método listo
+            if (materiales.Any())
+            {
+                materialSeleccionadoId = (int)materiales.First().Id;
+            }
+        }
+        catch (ApiException)
+        {
+            logger.LogError("Error al cargar los materiales en SeleccionarPiezas3D");
+        }
+
+        await SearchPiezas();
+    }
+
+    // Consulto las piezas 3D aplicando los filtros de nombre y categoría si se han rellenado
+    protected async Task SearchPiezas()
+    {
+        messageError = "";
+        try
+        {
+            CategoriaPieza? categoria = null;
+            if (!string.IsNullOrWhiteSpace(categoriaFiltro))
+            {
+                categoria = Enum.Parse<CategoriaPieza>(categoriaFiltro);
+            }
+
+            piezas = await apiservice.GetPiezas3DAsync(
+                string.IsNullOrWhiteSpace(nombreFiltro) ? null : nombreFiltro.Trim(),
+                categoria);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error al buscar las piezas 3D");
+            piezas = new List<Pieza3DForListDTO>();
+            messageError = "Error al buscar las piezas 3D.";
+        }
+    }
+
+    // 4. ACTIONS
+    // Navego a la siguiente página del caso de uso con el encargo ya preparado en el estado
+    private void EncargarPiezas()
+    {
+        navigation.NavigateTo("/encargoimpresion/crearencargoimpresion");
+    }
+}
