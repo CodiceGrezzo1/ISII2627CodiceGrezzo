@@ -80,16 +80,21 @@ namespace AppForSEII.API.Data {
             }
 
             if (userManager.FindByNameAsync("peter@uclm.es").Result == null) {
-                ApplicationUser user = new ApplicationUser("3", "Peter", "Jackson", "peter@uclm.es");
-                user.EmailConfirmed = true;
+                    Cliente user = new Cliente {
+                        Id = "3",
+                        Name = "Peter",
+                        Surname = "Jackson",
+                        UserName = "peter@uclm.es",
+                        Email = "peter@uclm.es",
+                        EmailConfirmed = true
+                    };
 
-                var result = userManager.CreateAsync(user, "OtherPass12$");
-                result.Wait();
+                    var result = userManager.CreateAsync(user, "OtherPass12$");
+                    result.Wait();
 
-                if (result.IsCompletedSuccessfully) {
-                    userManager.AddToRoleAsync(user, roles[2]).Wait();
-
-                }
+                    if (result.IsCompletedSuccessfully) {
+                        userManager.AddToRoleAsync(user, roles[2]).Wait();
+                    }
             }
         }
          

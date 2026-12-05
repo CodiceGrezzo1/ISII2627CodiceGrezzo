@@ -1,79 +1,91 @@
 @page "/compraaccesorios/createrental"
-@using System.ComponentModel.DataAnnotations
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Components.Authorization
 @inject IAppForSEIIAPIClient apiservice
 @inject CompraAccesoriosStateContainer compraState
 @inject NavigationManager navigation
-@* @attribute [Authorize] *@
+@inject AuthenticationStateProvider authProvider
 
-<PageTitle>Datos de la compra</PageTitle>
+<PageTitle>Finalizar compra</PageTitle>
 
 <div class="container">
-    <h3>Datos de la compra</h3>
+    <h3>Finalizar compra</h3>
 
     @if (errorMessage != null)
     {
-        <div class="alert alert-danger">@errorMessage</div>
+        <div class="alert alert-danger" id="ErrorMessage">@errorMessage</div>
+    }
+    @if (stockMessage != null)
+    {
+        <div class="alert alert-warning" id="StockMessage">@stockMessage</div>
     }
 
-    <div class="row">
-        <div class="col-md-8">
-            <EditForm Model="form" OnValidSubmit="OpenDialog">
-                <DataAnnotationsValidator />
-                <ValidationSummary />
-
-                <div class="mb-3">
-                    <label class="form-label">Email del cliente</label>
-                    <InputText class="form-control" @bind-Value="form.UserNameCliente" id="UserNameCliente" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Nombre</label>
-                    <InputText class="form-control" @bind-Value="form.NombreCliente" id="NombreCliente" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Apellidos</label>
-                    <InputText class="form-control" @bind-Value="form.ApellidosCliente" id="ApellidosCliente" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Dirección de envío</label>
-                    <InputText class="form-control" @bind-Value="form.DireccionEnvio" id="DireccionEnvio" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Teléfono</label>
-                    <InputText class="form-control" @bind-Value="form.NumeroTelefono" id="NumeroTelefono" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Método de pago</label>
-                    <InputSelect class="form-select" @bind-Value="form.MetodoPago" id="MetodoPago">
-                        @foreach (var m in Enum.GetValues<MetodoPago>())
-                        {
-                            <option value="@m">@m</option>
-                        }
-                    </InputSelect>
-                </div>
-
-                <button type="submit" class="btn btn-primary" id="SubmitCompra">Comprar accesorios</button>
-            </EditForm>
-        </div>
-
-        <div class="col-md-4">
-            <h5>Resumen</h5>
+    <table class="table" id="TableOfSelected">
+        <thead>
+            <tr>
+                <th>Nombre</th><th>Categoría</th><th>Compatibilidad</th>
+                <th>Cantidad</th><th>Precio unidad</th><th>Subtotal</th>
+            </tr>
+        </thead>
+        <tbody>
             @foreach (var l in compraState.Lineas)
             {
-                <p>@l.Nombre x @l.Cantidad = @l.Subtotal €</p>
+                <tr>
+                    <td>@l.Nombre</td>
+                    <td>@l.Categoria</td>
+                    <td>@l.Compatibilidad</td>
+                    <td>
+                        <input type="number" min="1" class="form-control form-control-sm" style="width: 80px"
+                               id="cantidadCarrito_@l.AccesorioId"
+                               @bind="l.Cantidad" @bind:after="() => CambiarCantidad(l)" />
+                    </td>
+                    <td>@l.PrecioUnidad €</td>
+                    <td id="subtotal_@l.AccesorioId">@l.Subtotal €</td>
+                </tr>
             }
-            <p class="fw-bold">Total: @compraState.PrecioTotal €</p>
+        </tbody>
+    </table>
+    <p class="fw-bold" id="TotalPrice">Total: @compraState.PrecioTotal €</p>
+
+    <EditForm Model="compraState.Datos" OnValidSubmit="ConfirmarYPagar">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label class="form-label">Nombre</label>
+            <InputText class="form-control" @bind-Value="compraState.Datos.NombreCliente" id="NombreCliente" />
         </div>
-    </div>
+        <div class="mb-3">
+            <label class="form-label">Apellidos</label>
+            <InputText class="form-control" @bind-Value="compraState.Datos.ApellidosCliente" id="ApellidosCliente" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Dirección de envío</label>
+            <InputText class="form-control" @bind-Value="compraState.Datos.DireccionEnvio" id="DireccionEnvio" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Teléfono</label>
+            <InputText class="form-control" @bind-Value="compraState.Datos.NumeroTelefono" id="NumeroTelefono" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Método de pago</label>
+            <InputSelect class="form-select" @bind-Value="compraState.Datos.MetodoPago" id="MetodoPago">
+                @foreach (var m in Enum.GetValues<MetodoPago>())
+                {
+                    <option value="@m">@m</option>
+                }
+            </InputSelect>
+        </div>
+
+        <button type="button" class="btn btn-outline-secondary" id="ModificarAccesorios"
+                @onclick="ModificarAccesorios">Modificar accesorios</button>
+        <button type="submit" class="btn btn-primary" id="ConfirmarYPagar">Confirmar y pagar</button>
+    </EditForm>
 </div>
 
-<Dialog Show="showDialog" Title="Confirmar compra"
-        Message="@($"¿Confirmas la compra por {compraState.PrecioTotal} €?")"
-        OnClose="OnDialogClosed" />
-
 @code {
-    private CompraForm form = new();
-    private bool showDialog;
     private string? errorMessage;
+    private string? stockMessage;
 
     protected override void OnInitialized()
     {
@@ -81,25 +93,32 @@
             navigation.NavigateTo("/compraaccesorios/listaccesoriosforcompraaccesorios");
     }
 
-    private void OpenDialog() => showDialog = true;
+    private void CambiarCantidad(LineaCarrito linea)
+        => stockMessage = compraState.SetCantidad(linea, linea.Cantidad);
 
-    private async Task OnDialogClosed(bool confirmed)
+    // Flujo 7.2: vuelve al listado conservando carrito y datos (viven en el contenedor)
+    private void ModificarAccesorios()
+        => navigation.NavigateTo("/compraaccesorios/listaccesoriosforcompraaccesorios");
+
+    private async Task ConfirmarYPagar()
     {
-        showDialog = false;
-        if (!confirmed) return;
-
+        errorMessage = null;
         try
         {
+            var auth = await authProvider.GetAuthenticationStateAsync();
+            var datos = compraState.Datos;
+
             var dto = new CompraAccesoriosForCreateDTO
             {
-                UserNameCliente = form.UserNameCliente,
-                NombreCliente = form.NombreCliente,
-                ApellidosCliente = form.ApellidosCliente,
-                DireccionEnvio = form.DireccionEnvio,
-                NumeroTelefono = form.NumeroTelefono,
-                MetodoPago = form.MetodoPago,
+                UserNameCliente = auth.User.Identity?.Name ?? "",
+                NombreCliente = datos.NombreCliente,
+                ApellidosCliente = datos.ApellidosCliente,
+                DireccionEnvio = datos.DireccionEnvio,
+                NumeroTelefono = datos.NumeroTelefono,
+                MetodoPago = datos.MetodoPago,
                 Lineas = compraState.Lineas.Select(l => new LineaCompraAccesorioDTO
                 {
+                    AccesorioId = l.AccesorioId,
                     NombreAccesorio = l.Nombre,
                     Cantidad = l.Cantidad,
                     PrecioUnitario = (double)l.PrecioUnidad          // si el cliente usa decimal, quita el (double)
@@ -110,6 +129,22 @@
             compraState.ClearCarrito();
             navigation.NavigateTo($"/compraaccesorios/detailsrental?CompraID={creada.Id}");
         }
+        catch (ApiException<ValidationProblemDetails> ex)
+        {
+            // Flujo 7.3: la API informa de los accesorios sin stock suficiente en "Lineas"
+            ICollection<string>? erroresLineas = null;
+            ex.Result?.Errors?.TryGetValue("Lineas", out erroresLineas);      // ⚠ comprueba el tipo de Errors con IntelliSense
+
+            if (erroresLineas != null && erroresLineas.Any())
+            {
+                compraState.Aviso = string.Join(" ", erroresLineas);
+                navigation.NavigateTo("/compraaccesorios/listaccesoriosforcompraaccesorios");
+                return;
+            }
+
+            var todos = ex.Result?.Errors?.SelectMany(e => e.Value) ?? Enumerable.Empty<string>();
+            errorMessage = "Error al crear la compra: " + (todos.Any() ? string.Join(" ", todos) : ex.Message);
+        }
         catch (ApiException ex)
         {
             errorMessage = $"Error al crear la compra: {ex.Message}";
@@ -118,28 +153,5 @@
         {
             errorMessage = "No se pudo conectar con la API.";
         }
-    }
-
-    public class CompraForm
-    {
-        [Required(ErrorMessage = "Indica el email del cliente")]
-        [EmailAddress(ErrorMessage = "El email no es válido")]
-        public string UserNameCliente { get; set; } = "";
-
-        [Required(ErrorMessage = "Indica tu nombre")]
-        public string NombreCliente { get; set; } = "";
-
-        [Required(ErrorMessage = "Indica tus apellidos")]
-        public string ApellidosCliente { get; set; } = "";
-
-        [Required(ErrorMessage = "Indica la dirección de envío")]
-        [StringLength(100, MinimumLength = 10, ErrorMessage = "La dirección debe tener entre 10 y 100 caracteres")]
-        public string DireccionEnvio { get; set; } = "";
-
-        [Required(ErrorMessage = "Indica el teléfono")]
-        [Phone(ErrorMessage = "El teléfono no es válido")]
-        public string NumeroTelefono { get; set; } = "";
-
-        public MetodoPago MetodoPago { get; set; } = Enum.GetValues<MetodoPago>().First();
     }
 }
