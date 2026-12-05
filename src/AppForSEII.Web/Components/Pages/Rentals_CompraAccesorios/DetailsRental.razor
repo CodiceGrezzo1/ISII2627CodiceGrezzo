@@ -1,6 +1,6 @@
 @page "/compraaccesorios/detailsrental"
+@attribute [Authorize]
 @inject IAppForSEIIAPIClient apiservice
-@* @attribute [Authorize] *@
 
 <PageTitle>Detalle de la compra</PageTitle>
 
@@ -9,7 +9,7 @@
 
     @if (errorMessage != null)
     {
-        <div class="alert alert-danger">@errorMessage</div>
+        <div class="alert alert-danger" id="ErrorMessage">@errorMessage</div>
     }
     else if (compra == null)
     {
@@ -18,11 +18,35 @@
     else
     {
         <p>Número de compra: <span id="CompraId">@compra.Id</span></p>
-        <p>Cliente: @compra.NombreCliente @compra.ApellidosCliente</p>
-        <p>Dirección de envío: @compra.DireccionEnvio</p>
-        <p>Teléfono: @compra.NumeroTelefono</p>
-        <p>Método de pago: @compra.MetodoPago</p>
-        <p class="fw-bold">Total: @compra.PrecioTotal €</p>
+        <p>Fecha de compra: <span id="FechaCompra">@compra.FechaCompra.ToString("dd/MM/yyyy HH:mm")</span></p>
+        <p>Cliente: <span id="NombreCliente">@compra.NombreCliente</span> <span id="ApellidosCliente">@compra.ApellidosCliente</span></p>
+        <p>Dirección de envío: <span id="DireccionEnvio">@compra.DireccionEnvio</span></p>
+        <p>Teléfono: <span id="NumeroTelefono">@compra.NumeroTelefono</span></p>
+        <p>Método de pago: <span id="MetodoPago">@compra.MetodoPago</span></p>
+
+        <table class="table" id="TableOfAccesoriosComprados">
+            <thead>
+                <tr>
+                    <th>Nombre</th><th>Categoría</th><th>Compatibilidad</th>
+                    <th>Cantidad</th><th>Precio unidad</th><th>Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var l in compra.Lineas)
+                {
+                    <tr>
+                        <td>@l.NombreAccesorio</td>
+                        <td>@l.Categoria</td>
+                        <td>@l.Compatibilidad</td>
+                        <td>@l.Cantidad</td>
+                        <td>@l.PrecioUnitario €</td>
+                        <td>@(l.Cantidad * l.PrecioUnitario) €</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <p class="fw-bold">Total: <span id="PrecioTotal">@compra.PrecioTotal</span> €</p>
     }
 
     <a class="btn btn-outline-secondary mt-3" id="BackToList"
