@@ -1,0 +1,105 @@
+@page "/comprasmodelo3d/createcompra"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using AppForSEII.Web
+@using AppForSEII.Web.API
+@inject IAppForSEIIAPIClient apiservice
+@inject CompraModelo3DStateContainer compraState
+@inject NavigationManager navigation
+
+<PageTitle>Confirmar compra</PageTitle>
+
+<div class="container">
+    <h3>Confirmar compra</h3>
+
+    @if (!compraState.Items.Any())
+    {
+        <div class="alert alert-warning">
+            El carrito está vacío.
+            <a href="/comprasmodelo3d/listmodelos3d">Volver a la selección</a>
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            <div class="col-md-8">
+                <EditForm Model="compra" OnValidSubmit="Confirmar">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <div class="mb-3">
+                        <label class="form-label">Nombre</label>
+                        <InputText class="form-control" @bind-Value="compra.NombreCliente" id="nombreCliente" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Apellidos</label>
+                        <InputText class="form-control" @bind-Value="compra.ApellidosCliente" id="apellidosCliente" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Correo electrónico</label>
+                        <InputText class="form-control" @bind-Value="compra.CorreoElectronico" id="correo" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Dirección de facturación</label>
+                        <InputText class="form-control" @bind-Value="compra.DireccionFacturacion" id="direccionFacturacion" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Descripción (opcional)</label>
+                        <InputText class="form-control" @bind-Value="compra.Descripcion" id="descripcion" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Método de pago</label>
+                        <InputSelect class="form-select" @bind-Value="compra.MetodoPago" id="metodoPago">
+                            @foreach (var metodo in Enum.GetValues<MetodoPago>())
+                            {
+                                <option value="@metodo">@metodo</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" id="confirmar">Confirmar compra</button>
+                    <a class="btn btn-outline-secondary" href="/comprasmodelo3d/listmodelos3d">Volver</a>
+                </EditForm>
+
+                @if (error != null)
+                {
+                    <div class="alert alert-danger mt-3">@error</div>
+                }
+            </div>
+
+            <div class="col-md-4">
+                <h5>Resumen</h5>
+                @foreach (var item in compraState.Items)
+                {
+                    <p>@item.Modelo.Nombre x @item.CantidadLicencias</p>
+                }
+                <p><strong>Total: @compraState.Total €</strong></p>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private CompraModelo3DForCreateDTO compra => compraState.Compra;
+    private string? error;
+
+    private async Task Confirmar()
+    {
+        error = null;
+        compraState.PrepararLineas();
+
+        try
+        {
+            var creada = await apiservice.CreateCompraModelo3DAsync(compra);
+            compraState.ClearCart();
+            navigation.NavigateTo($"/comprasmodelo3d/detailcompra?CompraID={creada.Id}");
+        }
+        catch (ApiException ex) when (ex.StatusCode == 400)
+        {
+            error = "Los datos de la compra no son válidos. Revisa el formulario.";
+        }
+        catch (ApiException ex)
+        {
+            error = $"No se pudo realizar la compra (error {ex.StatusCode}).";
+        }
+    }
+}
