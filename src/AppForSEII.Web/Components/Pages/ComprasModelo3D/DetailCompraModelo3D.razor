@@ -1,0 +1,37 @@
+    @page "/comprasmodelo3d/detailcompra"
+@using AppForSEII.Web.API
+@inject IAppForSEIIAPIClient apiservice
+
+<PageTitle>Detalle de la compra</PageTitle>
+
+<div class="container">
+    <h3>Detalle de la compra</h3>
+
+    @if (compra == null)
+    {
+        <p>Cargando...</p>
+    }
+    else
+    {
+        <div class="mb-3">
+            <p><strong>Número de compra:</strong> @compra.Id</p>
+            <p><strong>Fecha:</strong> @compra.FechaCompra.ToString("dd/MM/yyyy HH:mm")</p>
+            <p><strong>Cliente:</strong> @compra.NombreCliente @compra.ApellidosCliente</p>
+            <p><strong>Correo electrónico:</strong> @compra.CorreoElectronico</p>
+            <p><strong>Dirección de facturación:</strong> @compra.DireccionFacturacion</p>
+            <p><strong>Método de pago:</strong> @compra.MetodoPago</p>
+        </div>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery]
+    public int CompraID { get; set; }
+
+    private CompraModelo3DForGetDto? compra;
+
+    protected override async Task OnInitializedAsync()
+    {
+        compra = await apiservice.GetCompraModelo3DDetailsAsync(CompraID);
+    }
+}
