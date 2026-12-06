@@ -1,0 +1,218 @@
+@page "/reservas/createreserva"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@inject AppForSEIIAPIClient apiservice
+@inject ReservaStateContainer reservaState
+@inject NavigationManager navigation
+@inject AuthenticationStateProvider authProvider
+@attribute [Authorize]
+
+<PageTitle>Confirmar reserva</PageTitle>
+
+<h3>Confirmar reserva de impresoras</h3>
+
+@if (!reservaState.Carrito.Any())
+{
+    <p>No hay impresoras seleccionadas.</p>
+    <a href="/reservas/listimpresorasparareservar" class="btn btn-primary">Volver a la lista de impresoras</a>
+}
+else
+{
+    @* Resumen de las impresoras elegidas, con su tiempo de reserva editable *@
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Modelo</th>
+                <th>Tipo</th>
+                <th>Descripción</th>
+                <th>Precio kWh</th>
+                <th>Precio reserva</th>
+                <th>Tiempo</th>
+                <th>Subtotal</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var linea in reservaState.Carrito)
+            {
+                <tr>
+                    <td>@linea.Impresora.Nombre</td>
+                    <td>@linea.Impresora.Modelo</td>
+                    <td>@linea.Impresora.Tipo</td>
+                    <td>@linea.Impresora.Descripcion</td>
+                    <td>@linea.Impresora.PrecioKilovatioHora.ToString("0.00") €</td>
+                    <td>@linea.Impresora.PrecioReserva.ToString("0.00") €</td>
+                    <td>
+                        <select class="form-select form-select-sm" value="@linea.TiempoReserva" @onchange="e => CambiarTiempo(linea, e)">
+                            @foreach (var tiempo in Enum.GetValues<TiempoReserva>())
+                            {
+                                <option value="@tiempo">@TextoTiempo(tiempo)</option>
+                            }
+                        </select>
+                    </td>
+                    <td>@linea.Subtotal.ToString("0.00") €</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <p class="fw-bold">Precio total: @reservaState.PrecioTotal.ToString("0.00") €</p>
+
+    @if (errores.Any())
+    {
+        <div class="alert alert-danger">
+            <ul class="mb-0">
+                @foreach (var error in errores)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+
+    @* Datos del cliente: se validan con las anotaciones del DTO *@
+    <EditForm Model="reserva" OnValidSubmit="AbrirDialogo">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label for="nombre" class="form-label">Nombre</label>
+            <InputText id="nombre" class="form-control" @bind-Value="reserva.NombreCliente" />
+        </div>
+        <div class="mb-3">
+            <label for="apellidos" class="form-label">Apellidos</label>
+            <InputText id="apellidos" class="form-control" @bind-Value="reserva.ApellidosCliente" />
+        </div>
+        <div class="mb-3">
+            <label for="direccion" class="form-label">Dirección de facturación</label>
+            <InputText id="direccion" class="form-control" @bind-Value="reserva.DireccionFacturacion" />
+        </div>
+        <div class="mb-3">
+            <label for="metodoPago" class="form-label">Método de pago</label>
+            <InputSelect id="metodoPago" class="form-select" @bind-Value="reserva.MetodoPago">
+                @foreach (var metodo in Enum.GetValues<MetodoPago>())
+                {
+                    <option value="@metodo">@TextoMetodoPago(metodo)</option>
+                }
+            </InputSelect>
+        </div>
+
+        <button type="submit" id="confirmarReserva" class="btn btn-success">Confirmar reserva</button>
+        <a href="/reservas/listimpresorasparareservar" class="btn btn-outline-secondary ms-2">Modificar impresoras</a>
+    </EditForm>
+}
+
+@* Diálogo de confirmación *@
+@if (mostrarDialogo)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirmar reserva</h5>
+                </div>
+                <div class="modal-body">
+                    <p>¿Confirmas la reserva de @reservaState.Carrito.Count impresora(s) por un total de @reservaState.PrecioTotal.ToString("0.00") €?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CerrarDialogo">Cancelar</button>
+                    <button type="button" id="aceptarReserva" class="btn btn-primary" @onclick="ConfirmarReserva">Aceptar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private ReservaForCreateDTO reserva => reservaState.Reserva;
+    private bool mostrarDialogo;
+    private List<string> errores = new List<string>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // El usuario que ha iniciado sesión es el cliente de la reserva
+        var state = await authProvider.GetAuthenticationStateAsync();
+        reserva.ClienteUserName = state.User.Identity?.Name ?? string.Empty;
+    }
+
+    private void AbrirDialogo()
+    {
+        errores.Clear();
+        mostrarDialogo = true;
+    }
+
+    private void CerrarDialogo() => mostrarDialogo = false;
+
+        private void CambiarTiempo(LineaCarritoReserva linea, ChangeEventArgs e)
+    {
+        if (Enum.TryParse<TiempoReserva>(e.Value?.ToString(), out var tiempo))
+            reservaState.ChangeTiempo(linea, tiempo);
+    }
+
+    private async Task ConfirmarReserva()
+    {
+        mostrarDialogo = false;
+        try
+        {
+            var reservada = await apiservice.CreateReservaAsync(reserva);
+            reservaState.ClearReservaCart();
+            navigation.NavigateTo($"/reservas/detailreserva?ReservaID={reservada.Id}");
+        }
+        catch (ApiException ex)
+        {
+            errores = ExtraerErrores(ex);
+        }
+    }
+
+    // Lee los mensajes de error que devuelve la API (400 con ValidationProblemDetails o 409 con texto)
+    private static List<string> ExtraerErrores(ApiException ex)
+    {
+        var lista = new List<string>();
+        if (string.IsNullOrWhiteSpace(ex.Response))
+        {
+            lista.Add(ex.Message);
+            return lista;
+        }
+
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(ex.Response);
+            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("errors", out var errors))
+            {
+                foreach (var campo in errors.EnumerateObject())
+                    foreach (var mensaje in campo.Value.EnumerateArray())
+                        lista.Add(mensaje.GetString() ?? string.Empty);
+            }
+            else
+            {
+                lista.Add(ex.Response);
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            lista.Add(ex.Response);
+        }
+        return lista;
+    }
+
+    private static string TextoTiempo(TiempoReserva tiempo) => tiempo.ToString() switch
+    {
+        "UnaHora" => "1 hora",
+        "DosHoras" => "2 horas",
+        "TresHoras" => "3 horas",
+        "CuatroHoras" => "4 horas",
+        "CincoHoras" => "5 horas",
+        "UnDia" => "1 día",
+        "DosDias" => "2 días",
+        _ => tiempo.ToString()
+    };
+
+    private static string TextoMetodoPago(MetodoPago metodo) => metodo.ToString().ToLower() switch
+    {
+        "tarjetacredito" => "Tarjeta de crédito",
+        "paypal" => "PayPal",
+        "bizum" => "Bizum",
+        _ => metodo.ToString()
+    };
+}
