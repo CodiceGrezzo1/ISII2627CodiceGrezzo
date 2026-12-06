@@ -1,0 +1,159 @@
+@page "/reservas/listimpresorasparareservar"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@inject AppForSEIIAPIClient apiservice
+@inject ReservaStateContainer reservaState
+@inject NavigationManager navigation
+@attribute [Authorize]
+
+<PageTitle>Reservar impresora 3D</PageTitle>
+
+<h3>Impresoras para reservar</h3>
+
+@* Filtros: nombre y tipo *@
+<div class="row mb-3">
+    <div class="col-md-5">
+        <label for="filtroNombre" class="form-label">Nombre</label>
+        <input type="text" id="filtroNombre" class="form-control" @bind="nombre" />
+    </div>
+    <div class="col-md-4">
+        <label for="filtroTipo" class="form-label">Tipo</label>
+        <select id="filtroTipo" class="form-select" @bind="tipoSeleccionado">
+            <option value="">Todos</option>
+            <option value="@TipoImpresora.Filamento">Filamento</option>
+            <option value="@TipoImpresora.Resina">Resina</option>
+            <option value="@TipoImpresora.Polimero">Polímero</option>
+        </select>
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+        <button id="buscar" class="btn btn-primary" @onclick="BuscarImpresoras">Buscar</button>
+    </div>
+</div>
+
+@* Carrito: botón con el total, que muestra u oculta el detalle *@
+<div class="mb-3">
+    <button id="verCarrito" class="btn btn-outline-primary" @onclick="() => mostrarCarrito = !mostrarCarrito">
+        Carrito (@reservaState.Carrito.Count) - @reservaState.PrecioTotal.ToString("0.00") €
+    </button>
+    <button id="reservarImpresoras" class="btn btn-success ms-2" disabled="@(!reservaState.Carrito.Any())" @onclick="ReservarImpresoras">
+        Reservar impresoras
+    </button>
+</div>
+
+@if (mostrarCarrito)
+{
+    @if (!reservaState.Carrito.Any())
+    {
+        <p>El carrito está vacío.</p>
+    }
+    else
+    {
+        <table class="table table-sm">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Modelo</th>
+                    <th>Tipo</th>
+                    <th>Tiempo</th>
+                    <th>Subtotal</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in reservaState.Carrito)
+                {
+                    <tr>
+                        <td>@linea.Impresora.Nombre</td>
+                        <td>@linea.Impresora.Modelo</td>
+                        <td>@linea.Impresora.Tipo</td>
+                        <td>@linea.TiempoReserva</td>
+                        <td>@linea.Subtotal.ToString("0.00") €</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => QuitarImpresora(linea)">Quitar</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@* Resultados *@
+@if (impresoras == null)
+{
+    <p>Cargando…</p>
+}
+else if (!impresoras.Any())
+{
+    <p>No se han encontrado impresoras disponibles.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Modelo</th>
+                <th>Tipo</th>
+                <th>Descripción</th>
+                <th>Precio kWh</th>
+                <th>Precio reserva</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var impresora in impresoras)
+            {
+                <tr>
+                    <td>@impresora.Nombre</td>
+                    <td>@impresora.Modelo</td>
+                    <td>@impresora.Tipo</td>
+                    <td>@impresora.Descripcion</td>
+                    <td>@impresora.PrecioKilovatioHora.ToString("0.00") €</td>
+                    <td>@impresora.PrecioReserva.ToString("0.00") €</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-success" disabled="@YaEnCarrito(impresora)" @onclick="() => AnadirImpresora(impresora)">Añadir</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private string? nombre;
+    private TipoImpresora? tipoSeleccionado;
+    private ICollection<ImpresoraParaReservarDTO>? impresoras;
+    private bool mostrarCarrito;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await BuscarImpresoras();
+    }
+
+    private async Task BuscarImpresoras()
+    {
+        try
+        {
+            impresoras = await apiservice.GetImpresorasParaReservarAsync(
+                string.IsNullOrWhiteSpace(nombre) ? null : nombre, tipoSeleccionado);
+        }
+        catch (ApiException)
+        {
+            // Si la API no responde, la página se sigue pintando con la lista vacía
+            impresoras = new List<ImpresoraParaReservarDTO>();
+        }
+    }
+
+    private bool YaEnCarrito(ImpresoraParaReservarDTO impresora) =>
+        reservaState.Carrito.Any(l => l.Impresora.Id == impresora.Id);
+
+    private void AnadirImpresora(ImpresoraParaReservarDTO impresora) =>
+        reservaState.AddImpresoraToReserva(impresora);
+
+    private void QuitarImpresora(LineaCarritoReserva linea) =>
+        reservaState.RemoveImpresoraFromReserva(linea);
+
+    private void ReservarImpresoras() =>
+        navigation.NavigateTo("/reservas/createreserva");
+}
