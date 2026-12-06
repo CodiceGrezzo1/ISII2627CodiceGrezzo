@@ -1,0 +1,147 @@
+@page "/comprasmodelo3d/listmodelos3d"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using AppForSEII.Web
+@using AppForSEII.Web.API
+@inject IAppForSEIIAPIClient apiservice
+@inject CompraModelo3DStateContainer compraState
+@inject NavigationManager navigation
+
+<div class="container">
+    <h3>Selecciona modelos 3D</h3>
+
+    @* 2. Filtros *@
+    <div class="row mb-3">
+        <div class="input-group">
+            <input class="form-control" placeholder="Nombre..." @bind="nombre" id="nombre" />
+            <input class="form-control" placeholder="Categoría..." @bind="categoria" id="categoria" />
+            <button class="btn btn-primary" @onclick="SearchModelos" id="buscar">Buscar</button>
+        </div>
+    </div>
+
+    @if (errorMessage != null)
+    {
+        <div class="alert alert-danger" id="error">@errorMessage</div>
+    }
+
+    <div class="row">
+        @* 3a. Resultados *@
+        <div class="col-md-8">
+            @if (modelos == null)
+            {
+                <p>Cargando...</p>
+            }
+            else if (!modelos.Any())
+            {
+                if (errorMessage == null)
+                {
+                    <div class="alert alert-warning">No hay modelos disponibles.</div>
+                }
+            }
+            else
+            {
+                <table class="table table-hover" id="TablaModelos">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Categoría</th>
+                            <th>Formato</th>
+                            <th>Precio</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in modelos)
+                        {
+                            <tr>
+                                <td>@m.Nombre</td>
+                                <td>@m.Categoria</td>
+                                <td>@m.Formato</td>
+                                <td>@m.Precio €</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary"
+                                            id="add_@m.Id"
+                                            @onclick="() => AddModelo(m)">
+                                        Añadir
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+
+        @* 3b. Carrito *@
+        <div class="col-md-4">
+            <h5>Carrito</h5>
+            @if (!compraState.Items.Any())
+            {
+                <p class="text-muted">No has añadido ningún modelo.</p>
+            }
+            else
+            {
+                @foreach (var item in compraState.Items)
+                {
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span>@item.Modelo.Nombre x @item.CantidadLicencias</span>
+                        <button class="btn btn-sm btn-outline-danger"
+                                id="quitar_@item.Modelo.Id"
+                                @onclick="() => RemoveItem(item)">
+                            Quitar
+                        </button>
+                    </div>
+                }
+                <p class="mt-2"><strong>Total: @compraState.Total €</strong></p>
+            }
+        </div>
+    </div>
+
+    @* 4. Acciones *@
+    <div class="row mt-3">
+        <div>
+            <button class="btn btn-primary" id="comprar" @onclick="Comprar"
+                    disabled="@(!compraState.Items.Any())">
+                Comprar modelos
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private ICollection<Modelo3DForListDTO>? modelos;
+    private string? nombre;
+    private string? categoria;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SearchModelos();
+    }
+
+    private async Task SearchModelos()
+    {
+        errorMessage = null;
+        try
+        {
+            modelos = await apiservice.GetModelos3DAsync(nombre, categoria);
+        }
+        catch (ApiException ex)
+        {
+            modelos = new List<Modelo3DForListDTO>();
+            // 404 = sin resultados (caso normal); cualquier otro código es un error real
+            if (ex.StatusCode != 404)
+                errorMessage = $"La API respondió con error {ex.StatusCode}.";
+        }
+        catch (HttpRequestException ex)
+        {
+            modelos = new List<Modelo3DForListDTO>();
+            errorMessage = $"No se puede conectar con la API: {ex.Message}";
+        }
+    }
+
+    private void AddModelo(Modelo3DForListDTO modelo) => compraState.AddModeloToCompra(modelo);
+
+    private void RemoveItem(CarritoItem item) => compraState.RemoveItem(item);
+
+    private void Comprar() => navigation.NavigateTo("/comprasmodelo3d/createcompra");
+}

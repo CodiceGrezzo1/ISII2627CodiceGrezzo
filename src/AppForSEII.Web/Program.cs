@@ -82,6 +82,8 @@ builder.Services.AddScoped<IAppForSEIIAPIClient>(sp => sp.GetRequiredService<App
 
 builder.Services.AddScoped<AppForSEII.Web.ReservaStateContainer>();
 
+builder.Services.AddScoped<AppForSEII.Web.CompraModelo3DStateContainer>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
