@@ -1,0 +1,81 @@
+@page "/reservas/detailreserva"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@inject AppForSEIIAPIClient apiservice
+@attribute [Authorize]
+
+<PageTitle>Detalle de la reserva</PageTitle>
+
+<h3>Reserva realizada</h3>
+
+@if (reserva == null)
+{
+    <p>@(mensaje ?? "Cargando…")</p>
+}
+else
+{
+    <dl class="row">
+        <dt class="col-sm-3">Fecha</dt>
+        <dd class="col-sm-9">@reserva.FechaReserva.ToString("dd/MM/yyyy HH:mm")</dd>
+        <dt class="col-sm-3">Nombre</dt>
+        <dd class="col-sm-9">@reserva.NombreCliente</dd>
+        <dt class="col-sm-3">Apellidos</dt>
+        <dd class="col-sm-9">@reserva.ApellidosCliente</dd>
+        <dt class="col-sm-3">Dirección de facturación</dt>
+        <dd class="col-sm-9">@reserva.DireccionFacturacion</dd>
+        <dt class="col-sm-3">Método de pago</dt>
+        <dd class="col-sm-9">@reserva.MetodoPago</dd>
+    </dl>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Modelo</th>
+                <th>Tipo</th>
+                <th>Descripción</th>
+                <th>Tiempo</th>
+                <th>Precio kWh</th>
+                <th>Precio reserva</th>
+                <th>Subtotal</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var linea in reserva.Lineas)
+            {
+                <tr>
+                    <td>@linea.ImpresoraNombre</td>
+                    <td>@linea.ImpresoraModelo</td>
+                    <td>@linea.ImpresoraTipo</td>
+                    <td>@linea.ImpresoraDescripcion</td>
+                    <td>@linea.TiempoReserva</td>
+                    <td>@linea.PrecioKilovatioHora.ToString("0.00") €</td>
+                    <td>@linea.PrecioReserva.ToString("0.00") €</td>
+                    <td>@linea.PrecioSubtotal.ToString("0.00") €</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <p class="fw-bold">Precio total: @reserva.PrecioTotal.ToString("0.00") €</p>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "ReservaID")]
+    public int ReservaID { get; set; }
+
+    private ReservaDetailDTO? reserva;
+    private string? mensaje;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            reserva = await apiservice.GetReservaAsync(ReservaID);
+        }
+        catch (ApiException)
+        {
+            mensaje = "No se ha encontrado la reserva.";
+        }
+    }
+}
