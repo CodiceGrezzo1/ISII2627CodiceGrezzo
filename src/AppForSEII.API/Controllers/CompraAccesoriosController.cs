@@ -31,7 +31,8 @@ namespace AppForSEII.API.Controllers
                 .Select(c => new CompraAccesoriosForGetDTO(c.Id, c.FechaCompra, c.Cliente.UserName!,
                     c.NombreCliente, c.ApellidosCliente, c.DireccionEnvio, c.NumeroTelefono, c.MetodoPago,
                     c.LineasCompraAccesorio.Select(l => new LineaCompraAccesorioDTO(l.Accesorio.Id,
-                        l.NombreAccesorio, l.Cantidad, l.PrecioUnitario)).ToList()))
+                        l.NombreAccesorio, l.Cantidad, l.PrecioUnitario,
+                        l.Accesorio.Categoria, l.Accesorio.Compatibilidad)).ToList()))
                 .FirstOrDefaultAsync();
 
             if (compra == null)
@@ -54,7 +55,7 @@ namespace AppForSEII.API.Controllers
             if (compraDTO.Lineas.Count == 0)
                 ModelState.AddModelError("Lineas", "Error! Debes incluir al menos un accesorio en la compra");
 
-            var cliente = _context.Users.OfType<Cliente>()
+            var cliente = _context.Users
                 .FirstOrDefault(c => c.UserName == compraDTO.UserNameCliente);
             if (cliente == null)
                 ModelState.AddModelError("Cliente", "Error! El nombre de usuario no está registrado");
@@ -101,6 +102,8 @@ namespace AppForSEII.API.Controllers
                     accesorio.CantidadDisponible -= linea.Cantidad;   // descuenta el stock
                     linea.NombreAccesorio = accesorio.Nombre;
                     linea.PrecioUnitario = accesorio.Precio;
+                    linea.Categoria = accesorio.Categoria.ToString();
+                    linea.Compatibilidad = accesorio.Compatibilidad;
                 }
             }
 
