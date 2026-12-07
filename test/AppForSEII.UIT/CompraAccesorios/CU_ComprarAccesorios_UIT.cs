@@ -224,5 +224,22 @@ namespace AppForSEII.UIT.CompraAccesorios
             };
             Assert.True(_detailsPO.CheckPurchasedAccesorios(expectedPurchased));
         }
+
+                [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_10_Flujo5_ModificarCantidad_ActualizaSubtotalYTotal()
+        {
+            // Arrange
+            LoginAndGoToList();
+            _listPO.AddAccesorioToCart(_acc1Id, cantidad: 1);
+            _listPO.ClickBuyButton();
+
+            // Act
+            _createPO.ChangeQuantity(_acc1Id, 3);
+
+            // Assert (3 x 12,5 €)
+            Assert.True(_createPO.CheckSubtotal(_acc1Id, "37,5"));
+            Assert.True(_createPO.CheckTotalPrice("37,5"));
+        }
     }
 }
