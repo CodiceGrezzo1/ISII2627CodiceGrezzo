@@ -1,0 +1,210 @@
+@* Defino la ruta de la vista de creación del encargo de impresión *@
+@page "/encargoimpresion/crearencargoimpresion"
+@* Activo InteractiveServer para que funcionen el formulario, los inputs y los botones *@
+@rendermode InteractiveServer
+@* Importo los DTOs, el cliente generado de la API, validaciones y autorización *@
+@using AppForSEII.Web
+@using AppForSEII.Web.API
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Authorization
+@* Importo AuthenticationStateProvider para saber qué usuario ha iniciado sesión *@
+@using Microsoft.AspNetCore.Components.Authorization
+
+@* Inyecto el cliente de la API, el StateContainer del encargo, el navegador y el logger *@
+@inject AppForSEIIAPIClient apiservice
+@inject EncargoImpresionStateContainer encargoState
+@inject NavigationManager Navigation
+@inject ILogger<Crearencargoimpresion> logger
+@* Inyecto el proveedor de autenticación para obtener el usuario logueado y mandárselo a la API *@
+@inject AuthenticationStateProvider authProvider
+
+@* Exijo que el usuario esté autenticado *@
+@attribute [Authorize]
+
+<h3>Encargo de Impresión</h3>
+
+@* Al validar el formulario correctamente, ejecuto directamente CrearEncargo *@
+<EditForm Model="encargo" OnValidSubmit="CrearEncargo">
+    <DataAnnotationsValidator />
+    <ValidationSummary class="row alert alert-danger" id="ValidationError" />
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="row alert alert-danger" role="alert" id="MessageError">
+            @message
+        </div>
+    }
+
+    <div class="row g-2">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="encargo.NombreCliente" class="form-control" id="NombreCliente" />
+                <label for="NombreCliente">Nombre</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="encargo.ApellidosCliente" class="form-control" id="ApellidosCliente" />
+                <label for="ApellidosCliente">Apellidos</label>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-2">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="encargo.DireccionEnvio" class="form-control" id="DireccionEnvio" />
+                <label for="DireccionEnvio">Dirección de Envío</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="encargo.NumeroTelefono" class="form-control" id="NumeroTelefono" />
+                <label for="NumeroTelefono">Teléfono</label>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-md">
+            <div class="form-floating">
+                @* Desplegable para seleccionar el método de pago *@
+                <InputSelect class="form-select" @bind-Value="encargo.MetodoPago" id="PaymentMethod">
+                    <option value="@MetodoPago.TarjetaCredito" default>Tarjeta de Crédito</option>
+                    <option value="@MetodoPago.Paypal">PayPal</option>
+                    <option value="@MetodoPago.Bizum">Bizum</option>
+                </InputSelect>
+                <label for="PaymentMethod">Método de Pago</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating">
+                <InputText @bind-Value="encargo.Descripcion" class="form-control" id="Descripcion" />
+                <label for="Descripcion">Descripción (opcional)</label>
+            </div>
+        </div>
+        <div class="col-md-auto d-flex align-items-center">
+            @* Desactivo el envío si no hay piezas en el carrito o mientras se está enviando *@
+            <button class="btn btn-primary" type="submit" id="Submit" disabled="@(encargo.LineasEncargo.Count == 0 || isSubmitting)">
+                Confirmar encargo
+            </button>
+        </div>
+    </div>
+</EditForm>
+
+<p></p>
+<h4>Detalle del encargo</h4>
+<p>
+    <b>Precio total:</b> <span id="TotalPrice">@encargoState.PrecioTotal €</span>
+    <button class="btn btn-outline-primary ms-3" type="button" @onclick="ModifyEncargoItems" id="ModifyPiezas">
+        Modificar piezas
+    </button>
+</p>
+
+<div class="mh-100 table-responsive">
+    <table class="table table-condensed table-hover" id="TableOfEncargoItems">
+        <thead>
+            <tr>
+                <th>Pieza ID</th>
+                <th>Material ID</th>
+                <th>Cantidad</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in encargo.LineasEncargo)
+            {
+                <tr id="PiezaData_@item.Pieza3DID">
+                    <td>@item.Pieza3DID</td>
+                    <td>@item.MaterialId</td>
+                    <td>
+                        <InputNumber @bind-Value="item.Cantidad" class="form-control" min="1" id="@($"cantidad_{item.Pieza3DID}")" />
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    // Recupero el DTO del encargo almacenado en el StateContainer
+    private EncargoImpresionForCreateDTO encargo => encargoState.Encargo;
+
+    private string message = "";
+    private bool isSubmitting = false;
+
+    // Vuelvo a la pantalla de selección de piezas manteniendo el carrito
+    private void ModifyEncargoItems()
+    {
+        Navigation.NavigateTo("/encargoimpresion/seleccionarpiezas3d");
+    }
+
+    // Envío directamente el encargo a la API y gestiono la respuesta o errores
+    private async Task CrearEncargo()
+    {
+        message = "";
+
+        if (encargo.LineasEncargo.Count == 0)
+        {
+            return;
+        }
+
+        isSubmitting = true;
+
+        try
+        {
+            // Saco el usuario que ha iniciado sesión en la web, porque la API no recibe
+            // la sesión de la web y si no se lo mando no sabe qué cliente hace el encargo
+            var authState = await authProvider.GetAuthenticationStateAsync();
+
+            // Construyo el DTO exacto que espera el cliente generado de la API
+            EncargoImpresionForCreateDTO encargoDTO = new EncargoImpresionForCreateDTO()
+            {
+                NombreCliente = encargo.NombreCliente,
+                ApellidosCliente = encargo.ApellidosCliente,
+                DireccionEnvio = encargo.DireccionEnvio,
+                NumeroTelefono = encargo.NumeroTelefono,
+                Descripcion = encargo.Descripcion,
+                MetodoPago = encargo.MetodoPago,
+                // Mando el nombre de usuario del cliente logueado para que la API lo encuentre
+                ClienteUserName = authState.User.Identity?.Name ?? string.Empty,
+                LineasEncargo = encargo.LineasEncargo.Select(l => new LineaEncargoForCreateDTO()
+                {
+                    Cantidad = l.Cantidad,
+                    Pieza3DID = l.Pieza3DID,
+                    MaterialId = l.MaterialId
+                }).ToList()
+            };
+
+            var creado = await apiservice.CreateEncargoImpresionAsync(encargoDTO);
+
+            // Reinicio el encargo y el precio total en el StateContainer tras guardarlo
+            encargoState.EncargoProcessed();
+
+            // Navego al detalle del encargo que acabo de crear
+            Navigation.NavigateTo($"/encargoimpresion/detalleencargoimpresion/?EncargoID={creado.Id}");
+        }
+        catch (ApiException<ValidationProblemDetails> apiexceptionvalidation)
+        {
+            // Muestro los errores de validación 400 devueltos por la API
+            message = "Error al procesar el encargo, inténtalo de nuevo más tarde.";
+
+            if (apiexceptionvalidation.Result?.Errors?.Values != null)
+            {
+                message = "";
+                foreach (var errors in apiexceptionvalidation.Result.Errors.Values)
+                {
+                    message = string.Join("(*) ", message, string.Join(" (*) ", errors));
+                }
+            }
+        }
+        catch (ApiException ex)
+        {
+            logger.LogError(ex, "Error de API al crear el encargo de impresión");
+            message = "Error al procesar el encargo, inténtalo de nuevo más tarde.";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

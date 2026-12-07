@@ -18,8 +18,13 @@
             </NavLink>
         </div>
 
-        
-        
+        @* He añadido este enlace en el menú lateral para volver a tener acceso directo a mi vista de seleccionar piezas 3D *@
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="/encargoimpresion/seleccionarpiezas3d" id="EncargarImpresion3D">
+                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Encargar impresión 3D
+            </NavLink>
+        </div>
+
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="/reservas/listimpresorasparareservar" id="ReservarImpresora">
                 <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Reservar impresora 3D
@@ -31,8 +36,6 @@
                 <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Comprar modelos 3D
             </NavLink>
         </div>
-
-
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="weather">
@@ -99,4 +102,3 @@
         NavigationManager.LocationChanged -= OnLocationChanged;
     }
 }
-

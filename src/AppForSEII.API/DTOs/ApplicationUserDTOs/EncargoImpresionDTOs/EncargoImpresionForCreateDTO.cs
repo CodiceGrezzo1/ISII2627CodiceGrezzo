@@ -32,7 +32,7 @@ public class EncargoImpresionForCreateDTO
     [Required(ErrorMessage = "El encargo debe contener al menos una línea")]
     [MinLength(1, ErrorMessage = "Debe incluir al menos una línea de encargo")]
     public List<LineaEncargoForCreateDTO> LineasEncargo { get; set; }
-
+        public string? ClienteUserName { get; set; }
     public EncargoImpresionForCreateDTO()
     {
         NombreCliente = string.Empty;
