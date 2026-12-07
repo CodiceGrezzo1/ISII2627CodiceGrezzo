@@ -16,7 +16,7 @@ namespace AppForSEII.UIT.Shared
         private By _modalTitle = By.ClassName("modal-title");
         private By _modalBody = By.ClassName("modal-body");
         private By _okModalDialog = By.Id("Button_DialogOK");
-        
+
 
         protected PageObject(IWebDriver driver, ITestOutputHelper output)
         {
@@ -45,35 +45,33 @@ namespace AppForSEII.UIT.Shared
             action.KeyDown(Keys.Right).Perform();
             action.KeyDown(Keys.Right).Perform();
             action.SendKeys(date.ToString("yyyy")).Perform();
-
-            }
+        }
 
 
         public bool CheckBodyTable(List<string[]> expectedRows, By IdTable)
         {
-            string expectedRow,actualRow;
-            int i,j;
+            string expectedRow, actualRow;
+            int i, j;
             bool result = true;
             WaitForBeingVisible(IdTable);
 
             IList<IWebElement> actualrows = _driver
                 .FindElement(IdTable)
-                .FindElement(By.TagName("tbody")) 
-                //.FindElements(By.XPath(".//tr"))
-                .FindElements(By.TagName("tr"))//we obtain just the rows of the body of the table
+                .FindElement(By.TagName("tbody"))
+                .FindElements(By.TagName("tr")) //we obtain just the rows of the body of the table
                 .ToList();
 
             if (actualrows.Count != expectedRows.Count)
             {
                 _output.WriteLine($"Error: \n Expected number of rows:{expectedRows.Count} \n Actual number of rows:{actualrows.Count}");
-                return false;               
-            }                
+                return false;
+            }
 
-            for(i=0;i<expectedRows.Count;i++)
+            for (i = 0; i < expectedRows.Count; i++)
             {
                 expectedRow = expectedRows[i][0];
-                for (j=1;j< expectedRows[i].Count(); j++)
-                    expectedRow = expectedRow+ " " + expectedRows[i][j] ;
+                for (j = 1; j < expectedRows[i].Count(); j++)
+                    expectedRow = expectedRow + " " + expectedRows[i][j];
                 actualRow = actualrows
                     .Select(m => m.Text) //we return the text of the row
                     .ToList()[i];
@@ -82,11 +80,9 @@ namespace AppForSEII.UIT.Shared
                 {
                     _output.WriteLine($"Error: \n \t expected row:{expectedRow} \n \t actual row:{actualRow}");
                     result = false;
-
                 }
             }
             return result;
-
         }
 
         public bool CheckModalBodyText(string expectedBody, By modal)
@@ -100,7 +96,7 @@ namespace AppForSEII.UIT.Shared
         public bool CheckModalTitleText(string expectedTitle, By modal)
         {
             //waiting for the message error to be shown
-            WaitForBeingVisible( modal);
+            WaitForBeingVisible(modal);
             var actualTitle = _driver.FindElement(_modalTitle).Text;
             return actualTitle.Contains(expectedTitle);
         }
@@ -109,36 +105,39 @@ namespace AppForSEII.UIT.Shared
         {
             //waiting for the message error to be shown
             WaitForBeingVisible(_okModalDialog);
-            _driver.FindElement( _okModalDialog ).Click();  
+            _driver.FindElement(_okModalDialog).Click();
         }
-
 
 
         public void WaitForBeingClickable(By IdElement)
         {
             //used whenever the webelement needs a delay for being clickable
             var wait = new WebDriverWait(_driver, new TimeSpan(0, 0, 30));
-            IWebElement visibleElement = wait.Until(d => 
+            IWebElement visibleElement = wait.Until(d =>
             {
                 try
                 {
                     var el = _driver.FindElement(IdElement);
-                    return (el.Displayed && el.Enabled)? el : null;
+                    return (el.Displayed && el.Enabled) ? el : null;
                 }
                 catch (NoSuchElementException)
                 {
                     // Si el elemento aún no se ha creado en el DOM, devolvemos null para que siga intentando
-                    return null; 
+                    return null;
+                }
+                catch (StaleElementReferenceException)
+                {
+                    // DOM changed while checking, retry
+                    return null;
                 }
             });
-
         }
 
         public void WaitForBeingVisible(By IdElement)
         {
-            //used whenever the webelement needs a delay for being clickable
+            //used whenever the webelement needs a delay for being visible
             var wait = new WebDriverWait(_driver, new TimeSpan(0, 0, 30));
-            IWebElement visibleElement = wait.Until(d => 
+            IWebElement visibleElement = wait.Until(d =>
             {
                 try
                 {
@@ -148,39 +147,44 @@ namespace AppForSEII.UIT.Shared
                 catch (NoSuchElementException)
                 {
                     // Si el elemento aún no se ha creado en el DOM, devolvemos null para que siga intentando
-                    return null; 
+                    return null;
+                }
+                catch (StaleElementReferenceException)
+                {
+                    // DOM changed while checking, retry
+                    return null;
                 }
             });
-
-
         }
 
 
         public void WaitForTextToBePresentInElement(By IdElement, string expectedText)
         {
-            //used whenever the webelement needs a delay for being clickable
+            //used whenever the webelement needs a delay for text change
             var wait = new WebDriverWait(_driver, new TimeSpan(0, 0, 30));
-            IWebElement visibleElement = wait.Until(d => 
+            IWebElement visibleElement = wait.Until(d =>
             {
                 try
                 {
                     var el = _driver.FindElement(IdElement);
-                    return (el.Displayed && el.Text!=expectedText)? el : null;
+                    return (el.Displayed && el.Text != expectedText) ? el : null;
                 }
                 catch (NoSuchElementException)
                 {
                     // Si el elemento aún no se ha creado en el DOM, devolvemos null para que siga intentando
-                    return null; 
+                    return null;
+                }
+                catch (StaleElementReferenceException)
+                {
+                    // DOM changed while checking, retry
+                    return null;
                 }
             });
- 
         }
 
 
         //it wait for "seconds" till all the webelements of the page are loaded
-        public void ImplicitWait (int seconds)=>
-            _driver.Manage().Timeouts().ImplicitWait=TimeSpan.FromSeconds(seconds);
-
-
+        public void ImplicitWait(int seconds) =>
+            _driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(seconds);
     }
 }
