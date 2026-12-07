@@ -76,7 +76,6 @@
             <select class="form-select" @bind="materialSeleccionadoId" id="selectMaterial">
                 @foreach (var mat in materiales)
                 {
-                    @* Ajusto mat.Id y mat.Nombre según el DTO de material que use en el proyecto *@
                     <option value="@mat.Id">@mat.Nombre</option>
                 }
             </select>
@@ -152,14 +151,17 @@
 </div>
 
 @code {
+    // [NUEVO] Defino un registro local para representar cada material con su precio por gramo
+    private record MaterialOpcion(int Id, string Nombre, decimal PrecioPorGramo);
+
     // PROPERTIES
     // Guardo aquí la lista de piezas devuelta por la API
     private ICollection<Pieza3DForListDTO>? piezas { get; set; } = new List<Pieza3DForListDTO>();
     private string? nombreFiltro;
     private string? categoriaFiltro;
 
-    // Cambio "dynamic" por el DTO real de material cuando conecte su carga desde la API
-    private ICollection<dynamic> materiales { get; set; } = new List<dynamic>();
+    // [NUEVO] Cambio la colección de materiales a List<MaterialOpcion> para guardar ID, nombre y precio por gramo
+    private List<MaterialOpcion> materiales { get; set; } = new();
     private int materialSeleccionadoId;
 
     // Acceso directo al encargo guardado en mi StateContainer
@@ -221,26 +223,27 @@
         }
     }
 
-    // Calculo el precio unitario de la pieza (ajustar según el precio del material en el proyecto)
+    // [NUEVO] Calculo el precio unitario multiplicando el peso de la pieza por el precio por gramo del material elegido
     private decimal CalcularPrecioUnidad(Pieza3DForListDTO pieza, int materialId)
     {
-        return Convert.ToDecimal(pieza.Peso) * 1m;
+        var material = materiales.FirstOrDefault(m => m.Id == materialId);
+        decimal precioGramo = material?.PrecioPorGramo ?? 1m;
+        return Convert.ToDecimal(pieza.Peso) * precioGramo;
     }
 
-    // Al cargar la página por primera vez, cargo materiales (cuando esté el endpoint) y busco las piezas
+    // [NUEVO] Inicializo aquí la lista de materiales de prueba y selecciono el primero por defecto
     protected override async Task OnInitializedAsync()
     {
-        try
+        materiales = new List<MaterialOpcion>
         {
-            // Aquí cargaré los materiales desde la API cuando tenga el método listo
-            if (materiales.Any())
-            {
-                materialSeleccionadoId = (int)materiales.First().Id;
-            }
-        }
-        catch (ApiException)
+            new(1, "PLA", 0.05m),
+            new(2, "ABS", 0.07m),
+            new(3, "Resina", 0.12m)
+        };
+
+        if (materiales.Any())
         {
-            logger.LogError("Error al cargar los materiales en SeleccionarPiezas3D");
+            materialSeleccionadoId = materiales.First().Id;
         }
 
         await SearchPiezas();
