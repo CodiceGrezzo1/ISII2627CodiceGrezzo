@@ -1,0 +1,114 @@
+@* Defino la ruta de la vista de detalle del encargo de impresión *@
+@page "/encargoimpresion/Detalleencargoimpresion"
+@* Importo los DTOs y el cliente generado de la API *@
+@using AppForSEII.Web.API
+@* Importo autorización para exigir sesión iniciada *@
+@using Microsoft.AspNetCore.Authorization
+@inject AppForSEIIAPIClient apiservice
+
+@attribute [Authorize]
+
+<h3>Detalle del Encargo de Impresión</h3>
+
+@if (encargo == null)
+{
+    @* Si no encuentro el encargo o ocurre un error al cargarlo, muestro el mensaje *@
+    <p id="ErrorMessage">@error</p>
+}
+else
+{
+    @* Muestro los datos generales del encargo en una tabla sin bordes *@
+    <table class="table table-borderless table-sm">
+        <tr>
+            <th>Nombre y Apellidos</th>
+            <td id="NameSurname">@encargo.NombreCliente @encargo.ApellidosCliente</td>
+        </tr>
+        <tr>
+            <th>Dirección de Envío</th>
+            <td id="DeliveryAddress">@encargo.DireccionEnvio</td>
+        </tr>
+        <tr>
+            <th>Teléfono</th>
+            <td id="PhoneNumber">@encargo.NumeroTelefono</td>
+        </tr>
+        <tr>
+            <th>Método de Pago</th>
+            <td id="PaymentMethod">@encargo.MetodoPago</td>
+        </tr>
+        <tr>
+            <th>Fecha del Encargo</th>
+            <td id="OrderDate">@encargo.FechaEncargo.ToString("dd/MM/yyyy HH:mm:ss")</td>
+        </tr>
+        @if (!string.IsNullOrWhiteSpace(encargo.Descripcion))
+        {
+            <tr>
+                <th>Descripción</th>
+                <td id="Description">@encargo.Descripcion</td>
+            </tr>
+        }
+    </table>
+
+    <h4>Piezas Encargadas</h4>
+
+    @* Pinto el desglose de líneas del encargo y el precio total en el pie de tabla *@
+    <table class="table" id="OrderedPiezas">
+        <thead>
+            <tr>
+                <th scope="col">Pieza</th>
+                <th scope="col">Categoría</th>
+                <th scope="col">Peso</th>
+                <th scope="col">Cantidad</th>
+                <th scope="col">Precio Unidad</th>
+                <th scope="col">Subtotal</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (LineaEncargoForGetDTO linea in encargo.LineasEncargo)
+            {
+                <tr id="EncargoItem_@linea.Pieza3D?.Nombre">
+                    <td>@linea.Pieza3D?.Nombre</td>
+                    <td>@linea.Pieza3D?.Categoria</td>
+                    <td>@linea.Pieza3D?.Peso</td>
+                    <td>@linea.Cantidad</td>
+                    <td>@linea.PrecioUnidad €</td>
+                    <td>@linea.Subtotal €</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            @* Colapso cinco columnas para alinear el precio total con la columna Subtotal *@
+            <tr>
+                <th scope="row" colspan="5" class="text-end">Precio Total</th>
+                <td id="TotalPrice">@encargo.PrecioTotal €</td>
+            </tr>
+        </tfoot>
+    </table>
+}
+
+@code {
+    // Recibo el ID del encargo desde la query string (?EncargoID=...)
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public int EncargoID { get; set; }
+
+    private EncargoImpresionForGetDTO? encargo;
+    private string error = "";
+
+    // Al iniciar la página, consulto el detalle del encargo en la API
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            encargo = await apiservice.GetEncargoImpresionDetailsAsync(EncargoID);
+        }
+        catch (ApiException)
+        {
+            encargo = null;
+        }
+
+        if (encargo == null)
+        {
+            error = $"Error! No se ha encontrado ningún encargo de impresión con id={EncargoID}";
+        }
+    }
+}
