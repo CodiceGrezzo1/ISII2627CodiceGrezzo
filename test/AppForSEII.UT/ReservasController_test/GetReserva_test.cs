@@ -64,6 +64,7 @@ public class GetReserva_test : AppForSEII4SqliteUT
         Assert.IsType<NotFoundResult>(result);
     }
 
+    
     [Fact]
     [Trait("LevelTesting", "Unit Testing")]
     [Trait("Database", "WithoutFixture")]
@@ -72,13 +73,6 @@ public class GetReserva_test : AppForSEII4SqliteUT
         // Arrange
         var mock = new Mock<ILogger<ReservasController>>();
         var controller = new ReservasController(_context, mock.Object);
-
-        // Act
-        var result = await controller.GetReserva(_reservaId);
-
-        // Assert
-        var okResult = Assert.IsType<OkObjectResult>(result);
-        var detalle = Assert.IsType<ReservaDetailDTO>(okResult.Value);
 
         var expectedDetails = new ReservaDetailDTO(
             _reservaId,
@@ -92,9 +86,14 @@ public class GetReserva_test : AppForSEII4SqliteUT
             {
                 new LineaReservaDTO(1, "Ender 3", "V2", TipoImpresora.Filamento, "Impresora de filamento",
                     0.15m, 2.50m, TiempoReserva.DosHoras, 5.00m)
-            }
-        );
+            });
 
+        // Act
+        var result = await controller.GetReserva(_reservaId);
+
+        // Assert
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        var detalle = Assert.IsType<ReservaDetailDTO>(okResult.Value);
         Assert.Equal(expectedDetails, detalle);
     }
 }
