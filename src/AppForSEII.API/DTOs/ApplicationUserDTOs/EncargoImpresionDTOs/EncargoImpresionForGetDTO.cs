@@ -38,6 +38,8 @@ public class EncargoImpresionForGetDTO
 
     public List<LineaEncargoForGetDTO> LineasEncargo { get; set; }
 
+      
+
     public EncargoImpresionForGetDTO()
     {
         NombreCliente = string.Empty;

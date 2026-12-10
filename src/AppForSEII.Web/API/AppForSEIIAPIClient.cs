@@ -2097,6 +2097,9 @@ namespace AppForSEII.Web.API
         [System.ComponentModel.DataAnnotations.MinLength(1)]
         public System.Collections.Generic.ICollection<LineaEncargoForCreateDTO> LineasEncargo { get; set; } = new System.Collections.ObjectModel.Collection<LineaEncargoForCreateDTO>();
 
+                [Newtonsoft.Json.JsonProperty("clienteUserName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string ClienteUserName { get; set; }
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]

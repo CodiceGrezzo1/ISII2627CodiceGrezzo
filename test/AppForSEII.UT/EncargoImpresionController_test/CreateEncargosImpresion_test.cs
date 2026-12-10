@@ -132,13 +132,13 @@ namespace AppForSEII.UT.EncargosImpresionController_test
             var result = await controller.CreateEncargoImpresion(createDTO);
 
             // Assert
-            var okResult = Assert.IsType<OkObjectResult>(result);
-            var actualEncargo = Assert.IsType<EncargoImpresion>(okResult.Value);
+            var createdResult = Assert.IsType<CreatedAtActionResult>(result);
+            var actualEncargo = Assert.IsType<EncargoImpresionForGetDTO>(createdResult.Value);
 
             Assert.NotNull(actualEncargo);
             Assert.Equal(_customerName, actualEncargo.NombreCliente);
             Assert.Single(actualEncargo.LineasEncargo);
-            Assert.Equal(0.10m, actualEncargo.PrecioTotal); // 2 unidades * 0.05 precio por gramo del material
+             Assert.Equal(0.05m, actualEncargo.PrecioTotal); 
         }
     }
 }

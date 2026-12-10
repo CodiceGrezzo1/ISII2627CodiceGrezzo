@@ -7,8 +7,6 @@ using AppForSEII.Web.Components.Account;
 using AppForSEII.Web.Data;
 using AppForSEII.Web.API;
 
-
-
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -34,11 +32,11 @@ builder.Services.AddAuthentication(options =>
 //the variable DBConnection2Use is defined in appsettings.json
 string? connection2Database = builder.Configuration.GetValue(typeof(string), "DBConnection2Use") as string;
 
-
 // If we are using the Production Environment, then the AZURE DB should be used,
 // otherwise the localdb or SQLite should be used
 //https://learn.microsoft.com/en-us/aspnet/core/fundamentals/environments?source=recommendations&view=aspnetcore-7.0
-switch (connection2Database) {
+switch (connection2Database)
+{
     case "SQLite":
         var _connection = new SqliteConnection("Filename=:memory:");
         //connection in case a persistent database is required
@@ -76,13 +74,16 @@ builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSe
 string? URI2API = builder.Configuration.GetValue(typeof(string), "AppForSEIIAPIClient_URL") as string;
 
 //the environment variable URI2API is defined in appsettings.json
-builder.Services.AddScoped<AppForSEIIAPIClient>(sp =>new AppForSEIIAPIClient(URI2API, new HttpClient()));
+builder.Services.AddScoped<AppForSEIIAPIClient>(sp => new AppForSEIIAPIClient(URI2API, new HttpClient()));
 
 builder.Services.AddScoped<IAppForSEIIAPIClient>(sp => sp.GetRequiredService<AppForSEIIAPIClient>());
 
 builder.Services.AddScoped<AppForSEII.Web.ReservaStateContainer>();
 
 builder.Services.AddScoped<AppForSEII.Web.CompraModelo3DStateContainer>();
+
+// Registro mi StateContainer de encargos de impresión para que pueda inyectarse en Seleccionarpiezas3d y Crearencargoimpresion
+builder.Services.AddScoped<AppForSEII.Web.EncargoImpresionStateContainer>();
 
 var app = builder.Build();
 
