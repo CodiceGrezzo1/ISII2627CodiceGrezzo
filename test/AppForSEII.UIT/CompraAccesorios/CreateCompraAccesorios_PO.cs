@@ -71,10 +71,34 @@ namespace AppForSEII.UIT.CompraAccesorios
             return CheckBodyTable(expectedRows, _tableSelected);
         }
 
+                public void ChangeQuantity(int accesorioId, int nuevaCantidad)
+        {
+            By input = By.Id($"cantidadCarrito_{accesorioId}");
+            WaitForBeingClickable(input);
+            var el = _driver.FindElement(input);
+            el.Click();
+            el.SendKeys(Keys.Control + "a");
+            el.SendKeys(nuevaCantidad.ToString());
+            el.SendKeys(Keys.Tab); // dispara el @bind de Blazor
+        }
+
+        public bool CheckSubtotal(int accesorioId, string expectedSubtotal)
+        {
+            By subtotal = By.Id($"subtotal_{accesorioId}");
+            WaitForBeingVisible(subtotal);
+            var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(10));
+            wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException), typeof(NoSuchElementException));
+            try { return wait.Until(d => d.FindElement(subtotal).Text.Contains(expectedSubtotal)); }
+            catch (WebDriverTimeoutException) { return false; }
+        }
+
         public bool CheckTotalPrice(string expectedTotal)
         {
             WaitForBeingVisible(_totalPrice);
-            return _driver.FindElement(_totalPrice).Text.Contains(expectedTotal);
+            var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(10));
+            wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException), typeof(NoSuchElementException));
+            try { return wait.Until(d => d.FindElement(_totalPrice).Text.Contains(expectedTotal)); }
+            catch (WebDriverTimeoutException) { return false; }
         }
 
         public bool CheckValidationError(string expectedText)
