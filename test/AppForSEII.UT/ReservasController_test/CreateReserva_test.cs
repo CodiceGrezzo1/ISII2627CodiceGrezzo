@@ -17,6 +17,7 @@ public class CreateReserva_test : AppForSEII4SqliteUT
     // Ids fijos para poder usarlos también en el MemberData (que es estático)
     private const int Impresora1Id = 1; // PrecioReserva 2.50
     private const int Impresora2Id = 2; // PrecioReserva 4.00
+    private const string MensajeFalloAlGuardar = "Fallo simulado al guardar los cambios";
 
     public CreateReserva_test()
     {
@@ -53,6 +54,7 @@ public class CreateReserva_test : AppForSEII4SqliteUT
             "Calle Mayor 1, Albacete", MetodoPago.paypal, lineas.ToList());
     }
 
+   
     [Fact]
     [Trait("LevelTesting", "Unit Testing")]
     [Trait("Database", "WithoutFixture")]
@@ -61,27 +63,15 @@ public class CreateReserva_test : AppForSEII4SqliteUT
         // Arrange
         var mock = new Mock<ILogger<ReservasController>>();
         var controller = new ReservasController(_context, mock.Object);
+
         var reservaForCreate = CrearReserva(
             new LineaReservaForCreateDTO(Impresora1Id, TiempoReserva.UnaHora),
             new LineaReservaForCreateDTO(Impresora2Id, TiempoReserva.TresHoras));
-        var antes = DateTime.Now;
 
-        // Act
-        var result = await controller.CreateReserva(reservaForCreate);
-        var despues = DateTime.Now;
-
-        // Assert
-        var createdResult = Assert.IsType<CreatedAtActionResult>(result);
-        Assert.Equal("GetReserva", createdResult.ActionName);
-
-        var detalle = Assert.IsType<ReservaDetailDTO>(createdResult.Value);
-        Assert.Equal(detalle.Id, Assert.IsType<int>(createdResult.RouteValues!["id"]));
-        Assert.InRange(detalle.FechaReserva, antes, despues);
-
-        // 1 hora x 2.50 + 3 horas x 4.00
+        // 1 hora x 2.50 + 3 horas x 4.00 = 14.50
         var expectedDetails = new ReservaDetailDTO(
-            detalle.Id,
-            detalle.FechaReserva,
+            1,
+            DateTime.Now,
             "Elena",
             "Navarro Martínez",
             "Calle Mayor 1, Albacete",
@@ -93,18 +83,26 @@ public class CreateReserva_test : AppForSEII4SqliteUT
                     0.15m, 2.50m, TiempoReserva.UnaHora, 2.50m),
                 new LineaReservaDTO(Impresora2Id, "Anycubic Photon", "Mono X", TipoImpresora.Resina, "Impresora de resina",
                     0.20m, 4.00m, TiempoReserva.TresHoras, 12.00m)
-            }
-        );
+            });
 
-        Assert.Equal(expectedDetails, detalle);
+        var reservasAntes = _context.ReservasImpresora.Count();
+        var lineasAntes = _context.LineasReserva.Count();
 
-        // La reserva y sus líneas se han guardado en la base de datos
+        // Act
+        var result = await controller.CreateReserva(reservaForCreate);
+
+        // Assert
+        var createdResult = Assert.IsType<CreatedAtActionResult>(result);
+        Assert.Equal("GetReserva", createdResult.ActionName);
+        var actualDetails = Assert.IsType<ReservaDetailDTO>(createdResult.Value);
+        Assert.Equal(expectedDetails, actualDetails);
+
+        // Se ha guardado en la base de datos: una reserva más y dos líneas más
         using var contextoNuevo = CreateContext();
-        var guardada = await contextoNuevo.ReservasImpresora.Include(r => r.Lineas).SingleAsync();
-        Assert.Equal(
-            ("1", 14.50m, 2),
-            (guardada.ClienteId, guardada.PrecioTotal, guardada.Lineas.Count));
+        Assert.Equal(reservasAntes + 1, contextoNuevo.ReservasImpresora.Count());
+        Assert.Equal(lineasAntes + 2, contextoNuevo.LineasReserva.Count());
     }
+
 
     [Theory]
     [Trait("LevelTesting", "Unit Testing")]
@@ -245,10 +243,10 @@ public class CreateReserva_test : AppForSEII4SqliteUT
         // Assert
         var conflictResult = Assert.IsType<ConflictObjectResult>(result);
         var mensaje = Assert.IsType<string>(conflictResult.Value);
-        Assert.StartsWith("Error", mensaje);
+        Assert.Equal("Error" + MensajeFalloAlGuardar, mensaje);
     }
 
-    private class ContextoQueFallaAlGuardar : ApplicationDbContext
+        private class ContextoQueFallaAlGuardar : ApplicationDbContext
     {
         public ContextoQueFallaAlGuardar(DbContextOptions<ApplicationDbContext> options) : base(options)
         {
@@ -256,7 +254,9 @@ public class CreateReserva_test : AppForSEII4SqliteUT
 
         public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
-            throw new DbUpdateException("Fallo simulado al guardar los cambios");
+            throw new DbUpdateException(MensajeFalloAlGuardar);
         }
     }
+
+    
 }

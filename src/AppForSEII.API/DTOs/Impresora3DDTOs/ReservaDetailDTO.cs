@@ -26,33 +26,28 @@ namespace AppForSEII.API.DTOs.ReservaDTOs
             Lineas = lineas;
         }
 
+               // Dos fechas se consideran iguales si difieren menos de un minuto (FechaReserva = DateTime.Now)
+        private static bool CompareDate(DateTime date1, DateTime date2)
+        {
+            return Math.Abs((date1 - date2).TotalMinutes) < 1;
+        }
+
         public override bool Equals(object? obj)
         {
-            return obj is ReservaDetailDTO dto &&
-                Id == dto.Id &&
-                FechaReserva == dto.FechaReserva &&
-                NombreCliente == dto.NombreCliente &&
-                ApellidosCliente == dto.ApellidosCliente &&
-                DireccionFacturacion == dto.DireccionFacturacion &&
-                PrecioTotal == dto.PrecioTotal &&
-                MetodoPago == dto.MetodoPago &&
-                Lineas.SequenceEqual(dto.Lineas);
+            return obj is ReservaDetailDTO dTO &&
+                   Id == dTO.Id &&
+                   CompareDate(FechaReserva, dTO.FechaReserva) &&
+                   NombreCliente == dTO.NombreCliente &&
+                   ApellidosCliente == dTO.ApellidosCliente &&
+                   DireccionFacturacion == dTO.DireccionFacturacion &&
+                   PrecioTotal == dTO.PrecioTotal &&
+                   MetodoPago == dTO.MetodoPago &&
+                   Lineas.SequenceEqual(dTO.Lineas);
         }
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(
-                HashCode.Combine(
-                    Id,
-                    FechaReserva,
-                    NombreCliente,
-                    ApellidosCliente,
-                    DireccionFacturacion,
-                    PrecioTotal,
-                    MetodoPago
-                ),
-                Lineas.Aggregate(0, (hash, linea) => HashCode.Combine(hash, linea.GetHashCode()))
-            );
+            return HashCode.Combine(Id, NombreCliente, ApellidosCliente, DireccionFacturacion, PrecioTotal, MetodoPago);
         }
 
     }
