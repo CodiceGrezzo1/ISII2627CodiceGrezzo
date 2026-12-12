@@ -82,6 +82,8 @@ builder.Services.AddScoped<AppForSEII.Web.ReservaStateContainer>();
 
 builder.Services.AddScoped<AppForSEII.Web.CompraModelo3DStateContainer>();
 
+builder.Services.AddScoped<AppForSEII.Web.CompraAccesoriosStateContainer>();
+
 // Registro mi StateContainer de encargos de impresión para que pueda inyectarse en Seleccionarpiezas3d y Crearencargoimpresion
 builder.Services.AddScoped<AppForSEII.Web.EncargoImpresionStateContainer>();
 
