@@ -194,5 +194,27 @@ namespace AppForSEII.UIT.CompraAccesorios
                 }
             });
         }
+
+        public bool CheckNoStockMessage()
+        {
+            WaitForBeingVisible(_noStockMessage);
+            var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(10));
+            return wait.Until(d =>
+            {
+                try
+                {
+                    var el = d.FindElement(_noStockMessage);
+                    return el.Displayed && !string.IsNullOrWhiteSpace(el.Text);
+                }
+                catch (NoSuchElementException)
+                {
+                    return false;
+                }
+                catch (StaleElementReferenceException)
+                {
+                    return false;
+                }
+            });
+        }
     }
 }
