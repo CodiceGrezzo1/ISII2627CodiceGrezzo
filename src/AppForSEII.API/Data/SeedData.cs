@@ -68,7 +68,7 @@ namespace AppForSEII.API.Data {
 
         public static void SeedUsers(UserManager<ApplicationUser> userManager, List<string> roles) {
             if (userManager.FindByNameAsync("elena@uclm.es").Result == null) {
-                ApplicationUser user = new ApplicationUser("1", "Elena", "Navarro Martínez", "elena@uclm.es");
+                ApplicationUser user = new Cliente("1", "Elena", "Navarro Martínez", "elena@uclm.es", "Avda. España s/n, Albacete");
                 user.EmailConfirmed = true;
 
                 var result = userManager.CreateAsync(user, "Password1234%");
