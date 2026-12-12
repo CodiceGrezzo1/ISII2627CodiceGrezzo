@@ -1,4 +1,5 @@
 @page "/reservas/createreserva"
+@using System.Globalization
 @using AppForSEII.Web.API
 @using Microsoft.AspNetCore.Authorization
 @inject AppForSEIIAPIClient apiservice
@@ -13,13 +14,13 @@
 
 @if (!reservaState.Carrito.Any())
 {
-    <p>No hay impresoras seleccionadas.</p>
-    <a href="/reservas/listimpresorasparareservar" class="btn btn-primary">Volver a la lista de impresoras</a>
+    <p id="mensajeSinSeleccion">No hay impresoras seleccionadas.</p>
+    <a id="volverALista" href="/reservas/listimpresorasparareservar" class="btn btn-primary">Volver a la lista de impresoras</a>
 }
 else
 {
     @* Resumen de las impresoras elegidas, con su tiempo de reserva editable *@
-    <table class="table table-sm">
+    <table id="tablaResumen" class="table table-sm">
         <thead>
             <tr>
                 <th>Nombre</th>
@@ -40,27 +41,27 @@ else
                     <td>@linea.Impresora.Modelo</td>
                     <td>@linea.Impresora.Tipo</td>
                     <td>@linea.Impresora.Descripcion</td>
-                    <td>@linea.Impresora.PrecioKilovatioHora.ToString("0.00") €</td>
-                    <td>@linea.Impresora.PrecioReserva.ToString("0.00") €</td>
+                    <td>@Euros(linea.Impresora.PrecioKilovatioHora)</td>
+                    <td>@Euros(linea.Impresora.PrecioReserva)</td>
                     <td>
-                        <select class="form-select form-select-sm" value="@linea.TiempoReserva" @onchange="e => CambiarTiempo(linea, e)">
+                        <select id="tiempo-@linea.Impresora.Id" class="form-select form-select-sm" value="@linea.TiempoReserva" @onchange="e => CambiarTiempo(linea, e)">
                             @foreach (var tiempo in Enum.GetValues<TiempoReserva>())
                             {
                                 <option value="@tiempo">@TextoTiempo(tiempo)</option>
                             }
                         </select>
                     </td>
-                    <td>@linea.Subtotal.ToString("0.00") €</td>
+                    <td>@Euros(linea.Subtotal)</td>
                 </tr>
             }
         </tbody>
     </table>
 
-    <p class="fw-bold">Precio total: @reservaState.PrecioTotal.ToString("0.00") €</p>
+    <p id="precioTotal" class="fw-bold">Precio total: @Euros(reservaState.PrecioTotal)</p>
 
     @if (errores.Any())
     {
-        <div class="alert alert-danger">
+        <div id="cajaErrores" class="alert alert-danger">
             <ul class="mb-0">
                 @foreach (var error in errores)
                 {
@@ -73,7 +74,7 @@ else
     @* Datos del cliente: se validan con las anotaciones del DTO *@
     <EditForm Model="reserva" OnValidSubmit="AbrirDialogo">
         <DataAnnotationsValidator />
-        <ValidationSummary />
+        <ValidationSummary id="resumenValidacion" />
 
         <div class="mb-3">
             <label for="nombre" class="form-label">Nombre</label>
@@ -98,25 +99,25 @@ else
         </div>
 
         <button type="submit" id="confirmarReserva" class="btn btn-success">Confirmar reserva</button>
-        <a href="/reservas/listimpresorasparareservar" class="btn btn-outline-secondary ms-2">Modificar impresoras</a>
+        <a id="modificarImpresoras" href="/reservas/listimpresorasparareservar" class="btn btn-outline-secondary ms-2">Modificar impresoras</a>
     </EditForm>
 }
 
 @* Diálogo de confirmación *@
 @if (mostrarDialogo)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+    <div id="dialogoConfirmacion" class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title">Confirmar reserva</h5>
                 </div>
                 <div class="modal-body">
-                    <p>¿Confirmas la reserva de @reservaState.Carrito.Count impresora(s) por un total de @reservaState.PrecioTotal.ToString("0.00") €?</p>
+                    <p>¿Confirmas la reserva de @reservaState.Carrito.Count impresora(s) por un total de @Euros(reservaState.PrecioTotal)?</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" @onclick="CerrarDialogo">Cancelar</button>
-                    <button type="button" id="aceptarReserva" class="btn btn-primary" @onclick="ConfirmarReserva">Aceptar</button>
+                    <button type="button" id="Button_DialogCancel" class="btn btn-secondary" @onclick="CerrarDialogo">Cancelar</button>
+                    <button type="button" id="Button_DialogOK" class="btn btn-primary" @onclick="ConfirmarReserva">Aceptar</button>
                 </div>
             </div>
         </div>
@@ -143,7 +144,7 @@ else
 
     private void CerrarDialogo() => mostrarDialogo = false;
 
-        private void CambiarTiempo(LineaCarritoReserva linea, ChangeEventArgs e)
+    private void CambiarTiempo(LineaCarritoReserva linea, ChangeEventArgs e)
     {
         if (Enum.TryParse<TiempoReserva>(e.Value?.ToString(), out var tiempo))
             reservaState.ChangeTiempo(linea, tiempo);
@@ -161,6 +162,21 @@ else
         catch (ApiException ex)
         {
             errores = ExtraerErrores(ex);
+
+            // Flujo alternativo 7.4: alguna impresora ya no existe.
+            // Se quitan del carrito, se avisa y se vuelve a la selección de impresoras.
+            var noDisponibles = errores.Where(e => e.Contains("no existe o ya no está disponible")).ToList();
+            if (noDisponibles.Any())
+            {
+                foreach (var mensaje in noDisponibles)
+                {
+                    var coincidencia = System.Text.RegularExpressions.Regex.Match(mensaje, @"id (\d+)");
+                    if (coincidencia.Success)
+                        reservaState.RemoveImpresoraById(int.Parse(coincidencia.Groups[1].Value));
+                }
+                reservaState.Aviso = "Alguna de las impresoras seleccionadas ya no está disponible y se ha quitado de tu carrito. Revisa tu selección.";
+                navigation.NavigateTo("/reservas/listimpresorasparareservar");
+            }
         }
     }
 
@@ -195,6 +211,10 @@ else
         }
         return lista;
     }
+
+    // Siempre con punto decimal, para que se vea igual en cualquier equipo
+    private static string Euros(object valor) =>
+        Convert.ToDecimal(valor).ToString("0.00", CultureInfo.InvariantCulture) + " €";
 
     private static string TextoTiempo(TiempoReserva tiempo) => tiempo.ToString() switch
     {
