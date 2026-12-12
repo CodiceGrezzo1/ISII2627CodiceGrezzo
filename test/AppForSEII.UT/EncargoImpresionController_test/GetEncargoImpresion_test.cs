@@ -20,6 +20,7 @@ namespace AppForSEII.UT.EncargosImpresionController_test
 
             var piezas = new List<Pieza3D>() {
                 new Pieza3D("Figura dragón", 0.5m, CategoriaPieza.Decoracion),
+                
             };
 
             var material = new Material("PLA", 0.05m, 1000m);
@@ -47,17 +48,18 @@ namespace AppForSEII.UT.EncargosImpresionController_test
                 Material = material,
                 EncargoImpresion = encargo
             };
+          
 
-            encargo.LineasEncargo.Add(linea);
+            encargo.LineasEncargo.Add(linea);//Le metemos al encargo la lineaEncargo que hemos creado 
 
             // 2. Añadir los elementos al contexto
             _context.Users.Add(cliente);
-            _context.AddRange(piezas);
+            _context.AddRange(piezas);//Ad ranges porque es una lista
             _context.Add(material);
             _context.Add(encargo);
             _context.SaveChanges();
         }
-
+//CASO DE ERROR
         [Fact]
         [Trait("Database", "WithoutFixture")]
         [Trait("LevelTesting", "Unit Testing")]
@@ -71,11 +73,11 @@ namespace AppForSEII.UT.EncargosImpresionController_test
 
             // Act
             var result = await controller.GetEncargoImpresionDetails(999); // ID que no existe
-
-            // Assert
+         
             Assert.IsType<NotFoundResult>(result);
+            
         }
-
+//CASO DE EXITO
         [Fact]
         [Trait("LevelTesting", "Unit Testing")]
         [Trait("Database", "WithoutFixture")]

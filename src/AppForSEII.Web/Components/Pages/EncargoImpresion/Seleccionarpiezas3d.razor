@@ -33,7 +33,7 @@
 
         @* Barra superior con el contador de piezas, el botón del carrito y el botón de continuar *@
         <div class="d-flex justify-content-between">
-            <div><b>Piezas seleccionadas:</b> @encargo.LineasEncargo.Count</div>
+            <div><b>Piezas seleccionadas:</b> <span id="NumPiezasSeleccionadas">@encargo.LineasEncargo.Count</span></div>
             <div>
                 <button type="button" class="btn btn-outline-primary" id="showEncargoCart" @onclick="@ToggleEncargoCart">
                     Carrito: @encargoState.PrecioTotal €
@@ -95,7 +95,7 @@
             @* Si no hay piezas disponibles, aviso al usuario; si hay, pinto la tabla *@
             @if (piezas is null || piezas.Count == 0)
             {
-                <p><em>There are no piezas 3D available</em></p>
+                <p id="NoPiezasMessage"><em>There are no piezas 3D available</em></p>
             }
             else
             {
