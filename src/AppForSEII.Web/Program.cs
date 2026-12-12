@@ -87,6 +87,32 @@ builder.Services.AddScoped<AppForSEII.Web.EncargoImpresionStateContainer>();
 
 var app = builder.Build();
 
+// Crea la base de datos de usuarios del Web (si no existe) y un usuario de prueba ya confirmado
+using (var scope = app.Services.CreateScope())
+{
+    try
+    {
+        app.Logger.LogInformation("Preparando la base de datos de usuarios del Web...");
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        if (connection2Database == "SQLite")
+            db.Database.EnsureCreated();
+        else
+            db.Database.Migrate();
+
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        if (userManager.FindByNameAsync("elena@uclm.es").Result == null)
+        {
+            var user = new ApplicationUser { UserName = "elena@uclm.es", Email = "elena@uclm.es", EmailConfirmed = true };
+            userManager.CreateAsync(user, "Password1234%").Wait();
+        }
+        app.Logger.LogInformation("Base de datos de usuarios del Web preparada.");
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Error preparando la base de datos de usuarios del Web.");
+    }
+}
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {

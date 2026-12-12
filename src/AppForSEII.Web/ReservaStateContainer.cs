@@ -21,7 +21,7 @@ public class LineaCarritoReserva
 public class ReservaStateContainer
 {
     // Lo que se enviará a la API al confirmar la reserva
-    public ReservaForCreateDTO Reserva { get; private set; } = new ReservaForCreateDTO();
+            public ReservaForCreateDTO Reserva { get; private set; } = NuevaReserva();
 
     // Lo que se muestra en pantalla: cada impresora elegida con su tiempo
     public List<LineaCarritoReserva> Carrito { get; } = new List<LineaCarritoReserva>();
@@ -63,11 +63,17 @@ public class ReservaStateContainer
     }
 
     // Vacía el carrito y los datos de la reserva
-    public void ClearReservaCart()
+        public void ClearReservaCart()
     {
         Carrito.Clear();
-        Reserva = new ReservaForCreateDTO();
+        Reserva = NuevaReserva();
         PrecioTotal = 0;
+    }
+
+    // Crea una reserva con la lista de líneas ya inicializada (NSwag la deja a null)
+    private static ReservaForCreateDTO NuevaReserva()
+    {
+        return new ReservaForCreateDTO { Lineas = new List<LineaReservaForCreateDTO>() };
     }
 
     private void ComputeTotalPrice()
