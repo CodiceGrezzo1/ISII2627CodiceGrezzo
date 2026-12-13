@@ -1,4 +1,4 @@
-    @page "/comprasmodelo3d/detailcompra"
+@page "/comprasmodelo3d/detailcompra"
 @using AppForSEII.Web.API
 @inject IAppForSEIIAPIClient apiservice
 
@@ -20,7 +20,36 @@
             <p><strong>Correo electrónico:</strong> @compra.CorreoElectronico</p>
             <p><strong>Dirección de facturación:</strong> @compra.DireccionFacturacion</p>
             <p><strong>Método de pago:</strong> @compra.MetodoPago</p>
+            <p><strong>Descripción:</strong> @compra.Descripcion</p>
+            <p><strong>Precio total:</strong> @compra.PrecioTotal €</p>
         </div>
+
+        <h5>Modelos comprados</h5>
+        <table class="table table-sm" id="TablaModelosComprados">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Categoría</th>
+                    <th>Formato</th>
+                    <th>Licencias</th>
+                    <th>Precio</th>
+                    <th>Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var linea in compra.LineasCompraModelo ?? new List<LineaCompraModeloForGetDto>())
+                {
+                    <tr>
+                        <td>@linea.Modelo3D.Nombre</td>
+                        <td>@linea.Modelo3D.Categoria</td>
+                        <td>@linea.Modelo3D.Formato</td>
+                        <td>@linea.CantidadLicencias</td>
+                        <td>@linea.PrecioUnidad €</td>
+                        <td>@linea.Subtotal €</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     }
 </div>
 

@@ -1,7 +1,6 @@
-
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Net; // Necesario para HttpStatusCode.OK
+using System.Net; 
 using AppForSEII.API.Data;
 using AppForSEII.API.Models;
 using AppForSEII.API.DTOs.Modelo3DDTOs;
@@ -26,14 +25,18 @@ public class Modelo3DController : ControllerBase
     [ProducesResponseType(typeof(IList<Modelo3DForListDTO>), (int)HttpStatusCode.OK)]
     public async Task<ActionResult> GetModelos3D(string? name, string? categoria)
     {
-         var modelos = await _context.Modelos3D
-        .Where(m => (name == null || m.Nombre.Contains(name)) &&
-                    (categoria == null || m.Categoria == categoria))
-        .OrderBy(m => m.Categoria)
-        .ThenBy(m => m.Nombre)
-        .Select(m => new Modelo3DForListDTO(m.Id, m.Nombre, m.Categoria, m.Formato.ToString(), m.Precio))
-        .ToListAsync();
+        var modelos = await _context.Modelos3D
+            .Where(m => (name == null || m.Nombre.Contains(name)) &&
+                        (categoria == null || m.Categoria == categoria))
+            .OrderBy(m => m.Categoria)
+            .ThenBy(m => m.Nombre)
+            .Select(m => new Modelo3DForListDTO(m.Id, m.Nombre, m.Categoria, m.Formato.ToString(), m.Precio)
+            {
+                LicenciaNombre = m.LicenciaModelo3D.Nombre,
+                LicenciaFechaExpiracion = m.LicenciaModelo3D.FechaExpiracion
+            })
+            .ToListAsync();
 
-    return Ok(modelos);
+        return Ok(modelos);
     }
 }

@@ -38,6 +38,11 @@ public class Modelo3DForListDTO
     [Range(0.01, 999999.0, ErrorMessage = "El precio debe ser mayor a 0.")]
     public decimal Precio { get; set; }
 
+    // Licencia del modelo (se rellena solo en el listado de modelos)
+    public string? LicenciaNombre { get; set; }
+
+    public DateTime? LicenciaFechaExpiracion { get; set; }
+
     public override bool Equals(object? obj)
     {
         return obj is Modelo3DForListDTO dto &&
