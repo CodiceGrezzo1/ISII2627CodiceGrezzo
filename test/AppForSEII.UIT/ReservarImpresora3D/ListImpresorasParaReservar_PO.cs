@@ -28,10 +28,10 @@ namespace AppForSEII.UIT.ReservarImpresora3D
             WaitForBeingVisible(_filtroNombre);
         }
 
-        // Abre la lista escribiendo la dirección directamente (para probar la precondición)
-        public void OpenDirectly(string baseUri)
+        // Abre una dirección directamente (para probar la precondición y los accesos directos)
+        public void OpenDirectly(string url)
         {
-            _driver.Navigate().GoToUrl(baseUri + "reservas/listimpresorasparareservar");
+            _driver.Navigate().GoToUrl(url);
         }
 
         // Flujo alternativo 2.2: filtrar por nombre y tipo ("Todos", "Filamento", "Resina" o "Polímero")
@@ -100,6 +100,14 @@ namespace AppForSEII.UIT.ReservarImpresora3D
         public bool CheckCartSummary(string expectedText)
         {
             return WaitForTextContains(_verCarrito, expectedText);
+        }
+
+        // Contenido del carrito: nombre, modelo, tipo, tiempo y subtotal
+        public bool CheckCartTable(List<string[]> expectedRows)
+        {
+            ShowCart();
+            WaitForRows(_tablaCarrito, expectedRows.Count);
+            return CheckBodyTable(expectedRows, _tablaCarrito);
         }
 
         // Flujo alternativo 5: el botón "Reservar impresoras" se desactiva con el carrito vacío

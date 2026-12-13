@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AppForSEII.UIT.ReservarImpresora3D
 {
@@ -20,7 +21,7 @@ namespace AppForSEII.UIT.ReservarImpresora3D
             campo.SendKeys(text + Keys.Tab);
         }
 
-        // Paso 5 y 6: datos del cliente y método de pago ("Tarjeta de crédito", "PayPal" o "Bizum")
+        // Pasos 5 y 6: datos del cliente y método de pago ("Tarjeta de crédito", "PayPal" o "Bizum")
         public void FillInReservaInfo(string nombre, string apellidos, string direccion, string metodoPago)
         {
             WaitForBeingVisible(By.Id("nombre"));
@@ -52,12 +53,6 @@ namespace AppForSEII.UIT.ReservarImpresora3D
             _driver.FindElement(By.Id("modificarImpresoras")).Click();
         }
 
-        // Diálogo de confirmación
-        public bool CheckDialogBody(string expectedBody)
-        {
-            return CheckModalBodyText(expectedBody, By.Id("dialogoConfirmacion"));
-        }
-
         public void PressAceptar()
         {
             PressOkModalDialog();
@@ -70,18 +65,67 @@ namespace AppForSEII.UIT.ReservarImpresora3D
             return CheckBodyTable(expectedRows, _tablaResumen);
         }
 
+        // Subtotal (octava columna) de una impresora del resumen
+        public bool CheckSubtotal(string nombreImpresora, string expectedSubtotal)
+        {
+            return WaitForTextContains(By.XPath(
+                $"//table[@id='tablaResumen']//tr[td[1][normalize-space()='{nombreImpresora}']]/td[8]"), expectedSubtotal);
+        }
+
         public bool CheckPrecioTotal(string expectedPrice)
         {
             return WaitForTextContains(By.Id("precioTotal"), expectedPrice);
         }
 
-        // Flujo alternativo 7.1: avisos de validación
-        public bool CheckValidationError(string expectedError)
+        // Flujo alternativo 5: acceso al formulario sin impresoras seleccionadas
+        public bool CheckNoSeleccionMessage(string expectedMessage)
         {
+            return WaitForTextContains(By.Id("mensajeSinSeleccion"), expectedMessage);
+        }
+
+        // Flujo alternativo 7.1: datos que quedan escritos en el formulario
+        public bool CheckFormValues(string nombre, string apellidos, string direccion)
+        {
+            WaitForBeingVisible(By.Id("nombre"));
+            bool nombreOk = CheckValue("nombre", nombre);
+            bool apellidosOk = CheckValue("apellidos", apellidos);
+            bool direccionOk = CheckValue("direccion", direccion);
+            return nombreOk && apellidosOk && direccionOk;
+        }
+
+        private bool CheckValue(string id, string expected)
+        {
+            var actual = _driver.FindElement(By.Id(id)).GetAttribute("value") ?? string.Empty;
+            if (actual != expected)
+            {
+                _output.WriteLine($"Error en '{id}': esperado '{expected}', actual '{actual}'");
+                return false;
+            }
+            return true;
+        }
+
+        // El diálogo de confirmación aparece cuando el formulario pasa la validación del cliente
+        private bool DialogAppears()
+        {
+            var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(3));
+            try
+            {
+                return wait.Until(d => d.FindElements(By.Id("dialogoConfirmacion")).Any());
+            }
+            catch (WebDriverTimeoutException) { return false; }
+        }
+
+        // Flujo alternativo 7.1: aviso de dato obligatorio. Se acepta el texto de la validación del cliente
+        // o el que devuelve la API, según quién detecte antes el error.
+        public bool CheckValidationError(params string[] expectedErrors)
+        {
+            if (DialogAppears())
+                PressOkModalDialog();
+
             var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(10));
             try
             {
-                return wait.Until(d => d.PageSource.Contains(expectedError));
+                return wait.Until(d => expectedErrors.Any(e => d.PageSource.Contains(e)));
             }
             catch (WebDriverTimeoutException) { return false; }
         }
