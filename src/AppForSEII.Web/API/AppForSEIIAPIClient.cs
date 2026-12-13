@@ -2097,7 +2097,7 @@ namespace AppForSEII.Web.API
         [System.ComponentModel.DataAnnotations.MinLength(1)]
         public System.Collections.Generic.ICollection<LineaEncargoForCreateDTO> LineasEncargo { get; set; } = new System.Collections.ObjectModel.Collection<LineaEncargoForCreateDTO>();
 
-                [Newtonsoft.Json.JsonProperty("clienteUserName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("clienteUserName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string ClienteUserName { get; set; }
 
     }
@@ -2276,6 +2276,9 @@ namespace AppForSEII.Web.API
         [Newtonsoft.Json.JsonProperty("pieza3D", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public Pieza3DForListDTO Pieza3D { get; set; }
 
+        [Newtonsoft.Json.JsonProperty("materialNombre", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string MaterialNombre { get; set; }
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -2323,6 +2326,25 @@ namespace AppForSEII.Web.API
         [Newtonsoft.Json.JsonProperty("tiempoReserva", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
         public TiempoReserva TiempoReserva { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class MaterialForListDTO
+    {
+
+        [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public int Id { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("nombre", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [System.ComponentModel.DataAnnotations.StringLength(50, MinimumLength = 2)]
+        public string Nombre { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("precioPorGramo", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double PrecioPorGramo { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("stockGramos", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public double StockGramos { get; set; }
 
     }
 
@@ -2387,6 +2409,12 @@ namespace AppForSEII.Web.API
         [Newtonsoft.Json.JsonProperty("categoria", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         [System.ComponentModel.DataAnnotations.StringLength(50)]
         public string Categoria { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("materialPorDefecto", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public MaterialForListDTO MaterialPorDefecto { get; set; }
+
+        [Newtonsoft.Json.JsonProperty("materialesValidos", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public System.Collections.Generic.ICollection<MaterialForListDTO> MaterialesValidos { get; set; }
 
     }
 

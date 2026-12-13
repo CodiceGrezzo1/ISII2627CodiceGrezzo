@@ -41,20 +41,27 @@ namespace AppForSEII.UIT.EncargoImpresion {
             //esperamos a que el formulario esté listo para escribir
             WaitForBeingClickable(_nombreClienteBy);
 
-            _nombreCliente().Clear();
-            _nombreCliente().SendKeys(nombre);
-
-            _apellidosCliente().Clear();
-            _apellidosCliente().SendKeys(apellidos);
-
-            _direccionEnvio().Clear();
-            _direccionEnvio().SendKeys(direccion);
-
-            _numeroTelefono().Clear();
-            _numeroTelefono().SendKeys(telefono);
-
-            _descripcion().Clear();
-            _descripcion().SendKeys(descripcion);
+            //[NUEVO] si un dato viene vacío no tocamos el campo, como si el cliente no lo hubiera rellenado (FA 7.1)
+            if (nombre != "") {
+                _nombreCliente().Clear();
+                _nombreCliente().SendKeys(nombre);
+            }
+            if (apellidos != "") {
+                _apellidosCliente().Clear();
+                _apellidosCliente().SendKeys(apellidos);
+            }
+            if (direccion != "") {
+                _direccionEnvio().Clear();
+                _direccionEnvio().SendKeys(direccion);
+            }
+            if (telefono != "") {
+                _numeroTelefono().Clear();
+                _numeroTelefono().SendKeys(telefono);
+            }
+            if (descripcion != "") {
+                _descripcion().Clear();
+                _descripcion().SendKeys(descripcion);
+            }
             //pulsamos Tab para que Blazor guarde el valor del último campo escrito
             _descripcion().SendKeys(Keys.Tab);
 
@@ -66,12 +73,28 @@ namespace AppForSEII.UIT.EncargoImpresion {
         public void ChangeCantidad(int piezaId, int cantidad) {
             By cantidadBy = By.Id($"cantidad_{piezaId}");
             WaitForBeingClickable(cantidadBy);
+            //[NUEVO] guardamos el total antes del cambio para esperar a que se actualice
+            string totalAntes = _driver.FindElement(_totalPriceBy).Text;
             IWebElement cantidadInput = _driver.FindElement(cantidadBy);
             //seleccionamos todo el contenido del campo y escribimos la nueva cantidad
             cantidadInput.SendKeys(Keys.Control + "a");
             cantidadInput.SendKeys(cantidad.ToString());
             //pulsamos Tab para que Blazor guarde la nueva cantidad
             cantidadInput.SendKeys(Keys.Tab);
+            //[NUEVO] esperamos a que el precio total cambie
+            WaitForTextToBePresentInElement(_totalPriceBy, totalAntes);
+        }
+
+        //[NUEVO] FA 7.3: cambiamos el material de una pieza por otro de sus materiales válidos
+        public void SelectMaterial(int piezaId, string material) {
+            By materialBy = By.Id($"material_{piezaId}");
+            WaitForBeingClickable(materialBy);
+            //guardamos el total antes del cambio para esperar a que se actualice
+            string totalAntes = _driver.FindElement(_totalPriceBy).Text;
+            SelectElement selectElement = new SelectElement(_driver.FindElement(materialBy));
+            selectElement.SelectByText(material);
+            //esperamos a que el precio total cambie con el nuevo material
+            WaitForTextToBePresentInElement(_totalPriceBy, totalAntes);
         }
 
         public void PressConfirmarEncargo() {
@@ -88,8 +111,17 @@ namespace AppForSEII.UIT.EncargoImpresion {
         }
 
         public bool CheckListOfPiezasEncargo(List<string[]> expectedPiezas) {
-            //comparamos las filas de la tabla (id de pieza e id de material) con las esperadas
+            //[NUEVO] comparamos las filas de la tabla (nombre y categoría de cada pieza) con las esperadas
             return CheckBodyTable(expectedPiezas, _tableOfEncargoItemsBy);
+        }
+
+        //[NUEVO] FA 7.3: comprobamos el precio por unidad de una pieza
+        public bool CheckPrecioUnidad(int piezaId, string price) {
+            By filaBy = By.Id($"PiezaData_{piezaId}");
+            WaitForBeingVisible(filaBy);
+            //la columna Precio Unidad es la sexta (Nombre, Categoría, Cantidad, Material, Peso, Precio Unidad...)
+            string precio = _driver.FindElement(filaBy).FindElements(By.TagName("td"))[5].Text;
+            return precio.Contains(price);
         }
 
         public bool CheckTotalPrice(string price) {

@@ -85,45 +85,69 @@
         </div>
         <div class="col-md-auto d-flex align-items-center">
             @* Desactivo el envío si no hay piezas en el carrito o mientras se está enviando *@
+            @* [NUEVO] El botón se llama "Confirmar y Pagar" como en el caso de uso (paso 6) *@
             <button class="btn btn-primary" type="submit" id="Submit" disabled="@(encargo.LineasEncargo.Count == 0 || isSubmitting)">
-                Confirmar encargo
+                Confirmar y Pagar
             </button>
         </div>
     </div>
-</EditForm>
 
-<p></p>
-<h4>Detalle del encargo</h4>
-<p>
-    <b>Precio total:</b> <span id="TotalPrice">@encargoState.PrecioTotal €</span>
-    <button class="btn btn-outline-primary ms-3" type="button" @onclick="ModifyEncargoItems" id="ModifyPiezas">
-        Modificar piezas
-    </button>
-</p>
+    <p></p>
+    <h4>Detalle del encargo</h4>
+    <p>
+        @* [NUEVO] El total se calcula en el StateContainer, así se actualiza al cambiar cantidad o material *@
+        <b>Precio total:</b> <span id="TotalPrice">@encargoState.PrecioTotal.ToString("0.00") €</span>
+        <button class="btn btn-outline-primary ms-3" type="button" @onclick="ModifyEncargoItems" id="ModifyPiezas">
+            Modificar piezas
+        </button>
+    </p>
 
-<div class="mh-100 table-responsive">
-    <table class="table table-condensed table-hover" id="TableOfEncargoItems">
-        <thead>
-            <tr>
-                <th>Pieza ID</th>
-                <th>Material ID</th>
-                <th>Cantidad</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var item in encargo.LineasEncargo)
-            {
-                <tr id="PiezaData_@item.Pieza3DID">
-                    <td>@item.Pieza3DID</td>
-                    <td>@item.MaterialId</td>
-                    <td>
-                        <InputNumber @bind-Value="item.Cantidad" class="form-control" min="1" id="@($"cantidad_{item.Pieza3DID}")" />
-                    </td>
+    <div class="mh-100 table-responsive">
+        <table class="table table-condensed table-hover" id="TableOfEncargoItems">
+            <thead>
+                <tr>
+                    @* [NUEVO] Columnas que pide el caso de uso en el paso 5 *@
+                    <th>Nombre</th>
+                    <th>Categoría</th>
+                    <th>Cantidad</th>
+                    <th>Material</th>
+                    <th>Peso</th>
+                    <th>Precio Unidad</th>
+                    <th>Subtotal</th>
                 </tr>
-            }
-        </tbody>
-    </table>
-</div>
+            </thead>
+            <tbody>
+                @foreach (var item in encargo.LineasEncargo)
+                {
+                    var pieza = encargoState.GetPieza(item);
+                    <tr id="PiezaData_@item.Pieza3DID">
+                        <td>@pieza?.Nombre</td>
+                        <td>@pieza?.Categoria</td>
+                        <td>
+                            <InputNumber @bind-Value="item.Cantidad" class="form-control" min="1" id="@($"cantidad_{item.Pieza3DID}")" />
+                        </td>
+                        <td>
+                            @* [NUEVO] FA 7.3: el cliente puede cambiar el material por otro válido para la pieza *@
+                            <select class="form-select" id="@($"material_{item.Pieza3DID}")" value="@item.MaterialId"
+                                    @onchange="@(e => CambiarMaterial(item, e))">
+                                @if (pieza != null)
+                                {
+                                    @foreach (var material in pieza.MaterialesValidos)
+                                    {
+                                        <option value="@material.Id">@material.Nombre</option>
+                                    }
+                                }
+                            </select>
+                        </td>
+                        <td>@pieza?.Peso</td>
+                        <td>@encargoState.GetPrecioUnidad(item).ToString("0.00") €</td>
+                        <td>@((encargoState.GetPrecioUnidad(item) * item.Cantidad).ToString("0.00")) €</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</EditForm>
 
 @code {
     // Recupero el DTO del encargo almacenado en el StateContainer
@@ -136,6 +160,15 @@
     private void ModifyEncargoItems()
     {
         Navigation.NavigateTo("/encargoimpresion/seleccionarpiezas3d");
+    }
+
+    // [NUEVO] FA 7.3: cambio el material de la línea por el elegido en el desplegable
+    private void CambiarMaterial(LineaEncargoForCreateDTO linea, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int materialId))
+        {
+            encargoState.CambiarMaterial(linea, materialId);
+        }
     }
 
     // Envío directamente el encargo a la API y gestiono la respuesta o errores
@@ -177,7 +210,7 @@
 
             var creado = await apiservice.CreateEncargoImpresionAsync(encargoDTO);
 
-            // Reinicio el encargo y el precio total en el StateContainer tras guardarlo
+            // Reinicio el encargo en el StateContainer tras guardarlo
             encargoState.EncargoProcessed();
 
             // Navego al detalle del encargo que acabo de crear
@@ -194,6 +227,13 @@
                 foreach (var errors in apiexceptionvalidation.Result.Errors.Values)
                 {
                     message = string.Join("(*) ", message, string.Join(" (*) ", errors));
+                }
+
+                // [NUEVO] FA 7.4: si falta material, aviso al cliente y vuelvo a la selección de piezas
+                if (message.Contains("No hay material suficiente"))
+                {
+                    encargoState.MensajeError = message;
+                    Navigation.NavigateTo("/encargoimpresion/seleccionarpiezas3d");
                 }
             }
         }

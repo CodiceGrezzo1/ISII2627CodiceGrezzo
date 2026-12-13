@@ -7,7 +7,6 @@ namespace AppForSEII.UIT.EncargoImpresion {
 
         private By _piezaNombreBy = By.Id("piezaNombre");
         private By _selectCategoriaBy = By.Id("selectCategoria");
-        private By _selectMaterialBy = By.Id("selectMaterial");
 
         private By _showEncargoCartBy = By.Id("showEncargoCart");
         private By _searchPiezasBy = By.Id("searchPiezas");
@@ -23,7 +22,6 @@ namespace AppForSEII.UIT.EncargoImpresion {
         // private IWebElement _piezaNombre() {return _driver.FindElement(By.Id("piezaNombre"));}
 
         private IWebElement _selectCategoria() => _driver.FindElement(_selectCategoriaBy);
-        private IWebElement _selectMaterial() => _driver.FindElement(_selectMaterialBy);
         private IWebElement _showEncargoCartButton() => _driver.FindElement(_showEncargoCartBy);
         private IWebElement _searchPiezasButton() => _driver.FindElement(_searchPiezasBy);
         private IWebElement _encargarButton() => _driver.FindElement(_encargarButtonBy);
@@ -55,12 +53,8 @@ namespace AppForSEII.UIT.EncargoImpresion {
             System.Threading.Thread.Sleep(2000);
         }
 
-        public void SelectPiezas(string material, List<string> nombresPiezas) {
-            //primero seleccionamos el material con el que se van a añadir las piezas
-            WaitForBeingClickable(_selectMaterialBy);
-            SelectElement selectElement = new SelectElement(_selectMaterial());
-            selectElement.SelectByText(material);
-
+        //[NUEVO] ya no se elige material: cada pieza se añade con su material por defecto (FA 2.1)
+        public void SelectPiezas(List<string> nombresPiezas) {
             foreach (var nombre in nombresPiezas) {
                 //guardamos el valor del contador antes de añadir la pieza
                 string numAntes = _driver.FindElement(_numPiezasBy).Text;
@@ -95,6 +89,29 @@ namespace AppForSEII.UIT.EncargoImpresion {
         public bool CheckListOfPiezas(List<string[]> expectedPiezas) {
             //comparamos las filas de la tabla con las filas esperadas
             return CheckBodyTable(expectedPiezas, _tableOfPiezasBy);
+        }
+
+        //[NUEVO] FA 2.1: comprobamos el material por defecto que se muestra en la fila de una pieza
+        public bool CheckMaterialPorDefecto(string nombrePieza, string expectedMaterial) {
+            By filaBy = By.Id($"PiezaData_{nombrePieza}");
+            WaitForBeingVisible(filaBy);
+            //la columna Material es la cuarta de la fila (Nombre, Peso, Categoría, Material...)
+            string material = _driver.FindElement(filaBy).FindElements(By.TagName("td"))[3].Text;
+            return material == expectedMaterial;
+        }
+
+        //[NUEVO] FA 2.2: comprobamos que se avisa de que la pieza no tiene material disponible
+        public bool CheckNoMaterial(int piezaId) {
+            By noMaterialBy = By.Id($"NoMaterial_{piezaId}");
+            WaitForBeingVisible(noMaterialBy);
+            return _driver.FindElement(noMaterialBy).Text.Contains("Sin material disponible");
+        }
+
+        //[NUEVO] FA 2.2: devolvemos true si el botón Add de la pieza está deshabilitado
+        public bool CheckAddDisabled(string nombrePieza) {
+            By addBy = By.Id($"piezaToAdd_{nombrePieza}");
+            WaitForBeingVisible(addBy);
+            return !(_driver.FindElement(addBy).Enabled);
         }
 
         public bool CheckEncargarDisabled() {

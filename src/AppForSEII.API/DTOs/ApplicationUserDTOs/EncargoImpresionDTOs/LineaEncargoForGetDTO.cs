@@ -1,4 +1,3 @@
-
 using System;
 using AppForSEII.API.DTOs.Pieza3DDTOs;
 
@@ -16,9 +15,13 @@ public class LineaEncargoForGetDTO
 
     public Pieza3DForListDTO Pieza3D { get; set; }
 
+    // nombre del material con el que se imprime la pieza (lo pide el paso 7 del caso de uso)
+    public string MaterialNombre { get; set; }
+
     public LineaEncargoForGetDTO()
     {
         Pieza3D = new Pieza3DForListDTO();
+        MaterialNombre = string.Empty;
     }
 
     public LineaEncargoForGetDTO(
@@ -33,6 +36,20 @@ public class LineaEncargoForGetDTO
         PrecioUnidad = precioUnidad;
         Subtotal = subtotal;
         Pieza3D = pieza3D;
+        MaterialNombre = string.Empty;
+    }
+
+    // constructor que incluye también el nombre del material
+    public LineaEncargoForGetDTO(
+        int id,
+        int cantidad,
+        decimal precioUnidad,
+        decimal subtotal,
+        Pieza3DForListDTO pieza3D,
+        string materialNombre)
+        : this(id, cantidad, precioUnidad, subtotal, pieza3D)
+    {
+        MaterialNombre = materialNombre;
     }
 
     public override bool Equals(object? obj)
