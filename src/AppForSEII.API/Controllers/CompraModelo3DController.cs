@@ -106,7 +106,19 @@ public class CompraModelo3DController : ControllerBase
     [ProducesResponseType(typeof(ValidationProblemDetails), (int)HttpStatusCode.BadRequest)]
     public async Task<ActionResult> CreateCompraModelo3D(CompraModelo3DForCreateDTO createDTO)
     {
-        var cliente = await _context.Users.OfType<Cliente>().FirstOrDefaultAsync(c => c.UserName == User.Identity!.Name);
+        if (createDTO.LineasCompraModelo == null || createDTO.LineasCompraModelo.Count == 0)
+        {
+            ModelState.AddModelError("LineasCompraModelo", "Debe incluir al menos una línea de compra de modelo.");
+        }
+
+        var userName = createDTO.UserNameCliente;
+        if (string.IsNullOrWhiteSpace(userName))
+        {
+            userName = User.Identity?.Name;
+        }
+
+        var cliente = await _context.Users.OfType<Cliente>()
+            .FirstOrDefaultAsync(c => c.UserName == userName);
         if (cliente == null)
         {
             ModelState.AddModelError("Cliente", "Error! Client is not registered or authenticated.");
@@ -114,6 +126,10 @@ public class CompraModelo3DController : ControllerBase
 
         if (ModelState.ErrorCount > 0)
         {
+            _logger.LogWarning("CompraModelo3D rechazada: {Errors}",
+                string.Join(" | ", ModelState
+                    .Where(e => e.Value?.Errors.Count > 0)
+                    .SelectMany(e => e.Value!.Errors.Select(v => $"{e.Key}: {v.ErrorMessage}"))));
             return BadRequest(new ValidationProblemDetails(ModelState));
         }
 
@@ -163,6 +179,10 @@ public class CompraModelo3DController : ControllerBase
 
         if (ModelState.ErrorCount > 0)
         {
+            _logger.LogWarning("CompraModelo3D rechazada por líneas: {Errors}",
+                string.Join(" | ", ModelState
+                    .Where(e => e.Value?.Errors.Count > 0)
+                    .SelectMany(e => e.Value!.Errors.Select(v => $"{e.Key}: {v.ErrorMessage}"))));
             return BadRequest(new ValidationProblemDetails(ModelState));
         }
 

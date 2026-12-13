@@ -7,6 +7,8 @@ namespace AppForSEII.API.DTOs.CompraModelo3DDTOs;
 
 public class CompraModelo3DForCreateDTO
 {
+    public string UserNameCliente { get; set; } = string.Empty;
+
     [Required(ErrorMessage = "El nombre del cliente es obligatorio")]
     [StringLength(50, ErrorMessage = "El nombre no puede superar los 50 caracteres")]
     public string NombreCliente { get; set; }
@@ -31,11 +33,11 @@ public class CompraModelo3DForCreateDTO
     public MetodoPago MetodoPago { get; set; }
 
     [Required(ErrorMessage = "La compra debe contener al menos una línea")]
-    [MinLength(1, ErrorMessage = "Debe incluir al menos una línea de compra de modelo")]
     public List<LineaCompraModeloForCreateDTO> LineasCompraModelo { get; set; }
 
     public CompraModelo3DForCreateDTO()
     {
+        UserNameCliente = string.Empty;
         NombreCliente = string.Empty;
         ApellidosCliente = string.Empty;
         CorreoElectronico = string.Empty;
@@ -61,9 +63,30 @@ public class CompraModelo3DForCreateDTO
         LineasCompraModelo = lineasCompraModelo;
     }
 
+    public CompraModelo3DForCreateDTO(
+        string userNameCliente,
+        string nombreCliente,
+        string apellidosCliente,
+        string correoElectronico,
+        string direccionFacturacion,
+        string? descripcion,
+        MetodoPago metodoPago,
+        List<LineaCompraModeloForCreateDTO> lineasCompraModelo)
+    {
+        UserNameCliente = userNameCliente;
+        NombreCliente = nombreCliente;
+        ApellidosCliente = apellidosCliente;
+        CorreoElectronico = correoElectronico;
+        DireccionFacturacion = direccionFacturacion;
+        Descripcion = descripcion;
+        MetodoPago = metodoPago;
+        LineasCompraModelo = lineasCompraModelo;
+    }
+
     public override bool Equals(object? obj)
     {
         return obj is CompraModelo3DForCreateDTO dto &&
+               UserNameCliente == dto.UserNameCliente &&
                NombreCliente == dto.NombreCliente &&
                ApellidosCliente == dto.ApellidosCliente &&
                CorreoElectronico == dto.CorreoElectronico &&
@@ -75,6 +98,6 @@ public class CompraModelo3DForCreateDTO
 
     public override int GetHashCode()
     {
-        return HashCode.Combine(NombreCliente, ApellidosCliente, CorreoElectronico, DireccionFacturacion, Descripcion, MetodoPago, LineasCompraModelo);
+        return HashCode.Combine(UserNameCliente, NombreCliente, ApellidosCliente, CorreoElectronico, DireccionFacturacion, Descripcion, MetodoPago, LineasCompraModelo);
     }
 }

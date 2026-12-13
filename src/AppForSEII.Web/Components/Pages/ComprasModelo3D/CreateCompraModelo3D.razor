@@ -2,9 +2,11 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using AppForSEII.Web
 @using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Components.Authorization
 @inject IAppForSEIIAPIClient apiservice
 @inject CompraModelo3DStateContainer compraState
 @inject NavigationManager navigation
+@inject AuthenticationStateProvider authStateProvider
 
 <PageTitle>Confirmar compra</PageTitle>
 
@@ -82,9 +84,27 @@
     private CompraModelo3DForCreateDTO compra => compraState.Compra;
     private string? error;
 
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await authStateProvider.GetAuthenticationStateAsync();
+        compra.UserNameCliente = ObtenerNombreUsuario(estado.User);
+        compraState.PrepararLineas();
+    }
+
+    private static string ObtenerNombreUsuario(System.Security.Claims.ClaimsPrincipal user)
+    {
+        return user.Identity?.Name
+            ?? user.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value
+            ?? user.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
+            ?? user.FindFirst("preferred_username")?.Value
+            ?? string.Empty;
+    }
+
     private async Task Confirmar()
     {
         error = null;
+        var estado = await authStateProvider.GetAuthenticationStateAsync();
+        compra.UserNameCliente = ObtenerNombreUsuario(estado.User);
         compraState.PrepararLineas();
 
         try
@@ -93,9 +113,15 @@
             compraState.ClearCart();
             navigation.NavigateTo($"/comprasmodelo3d/detailcompra?CompraID={creada.Id}");
         }
+        catch (ApiException<ValidationProblemDetails> ex)
+        {
+            var errores = ex.Result.Errors
+                .SelectMany(e => e.Value.Select(v => $"{e.Key}: {v}"));
+            error = $"Los datos de la compra no son válidos. {string.Join(" ", errores)}";
+        }
         catch (ApiException ex) when (ex.StatusCode == 400)
         {
-            error = "Los datos de la compra no son válidos. Revisa el formulario.";
+            error = $"Los datos de la compra no son válidos: {ex.Response}";
         }
         catch (ApiException ex)
         {
