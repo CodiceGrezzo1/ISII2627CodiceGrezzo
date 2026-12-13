@@ -1977,6 +1977,9 @@ namespace AppForSEII.Web.API
     public partial class CompraModelo3DForCreateDTO
     {
 
+        [Newtonsoft.Json.JsonProperty("userNameCliente", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string UserNameCliente { get; set; }
+
         [Newtonsoft.Json.JsonProperty("nombreCliente", Required = Newtonsoft.Json.Required.Always)]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         [System.ComponentModel.DataAnnotations.StringLength(50)]
@@ -2008,7 +2011,6 @@ namespace AppForSEII.Web.API
 
         [Newtonsoft.Json.JsonProperty("lineasCompraModelo", Required = Newtonsoft.Json.Required.Always)]
         [System.ComponentModel.DataAnnotations.Required]
-        [System.ComponentModel.DataAnnotations.MinLength(1)]
         public System.Collections.Generic.ICollection<LineaCompraModeloForCreateDTO> LineasCompraModelo { get; set; } = new System.Collections.ObjectModel.Collection<LineaCompraModeloForCreateDTO>();
 
     }
@@ -2097,7 +2099,7 @@ namespace AppForSEII.Web.API
         [System.ComponentModel.DataAnnotations.MinLength(1)]
         public System.Collections.Generic.ICollection<LineaEncargoForCreateDTO> LineasEncargo { get; set; } = new System.Collections.ObjectModel.Collection<LineaEncargoForCreateDTO>();
 
-                [Newtonsoft.Json.JsonProperty("clienteUserName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        [Newtonsoft.Json.JsonProperty("clienteUserName", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string ClienteUserName { get; set; }
 
     }

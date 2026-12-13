@@ -29,6 +29,38 @@ namespace AppForSEII.Web
 
         public void RemoveItem(CarritoItem item) => Items.Remove(item);
 
+        // 7.3: cambiar la cantidad de licencias de una línea (mínimo 1)
+        public void SetCantidad(CarritoItem item, int cantidad)
+        {
+            item.CantidadLicencias = cantidad < 1 ? 1 : cantidad;
+        }
+
+        // 7.4: avisos de licencias que expiran en el próximo mes (o ya expiradas)
+        public IEnumerable<string> AvisosLicencias
+        {
+            get
+            {
+                var ahora = DateTimeOffset.Now;
+                foreach (var item in Items)
+                {
+                    var fecha = item.Modelo.LicenciaFechaExpiracion;
+                    if (fecha == null || fecha.Value > ahora.AddMonths(1))
+                        continue;
+
+                    var licencia = item.Modelo.LicenciaNombre ?? "sin nombre";
+                    if (fecha.Value < ahora)
+                    {
+                        yield return $"La licencia «{licencia}» de «{item.Modelo.Nombre}» ya ha expirado.";
+                    }
+                    else
+                    {
+                        var dias = (int)Math.Ceiling((fecha.Value - ahora).TotalDays);
+                        yield return $"La licencia «{licencia}» de «{item.Modelo.Nombre}» expira el {fecha.Value:dd/MM/yyyy} (quedan {dias} días).";
+                    }
+                }
+            }
+        }
+
         // Se llama justo antes de enviar la compra a la API
         public void PrepararLineas()
         {
