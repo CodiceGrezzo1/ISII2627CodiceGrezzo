@@ -1,4 +1,5 @@
 using AppForSEII.UIT.Shared;
+using Microsoft.Data.SqlClient;
 using OpenQA.Selenium;
 
 namespace AppForSEII.UIT.EncargoImpresion {
@@ -12,9 +13,15 @@ namespace AppForSEII.UIT.EncargoImpresion {
         private const string _userEmail = "peter@uclm.es";
         private const string _userPassword = "OtherPass12$";
 
+        //[NUEVO] cadena de conexión a la base de datos que usa la API, para actualizar el stock desde los tests
+        private const string _connectionString =
+            "Server=localhost\\SQLEXPRESS;Initial Catalog=AppForSEII_Web-26-27;Integrated Security=True;TrustServerCertificate=True";
+
         //materiales tal y como aparecen en la web
         private const string _materialPLA = "PLA Premium";
         private const string _materialABS = "ABS Resistente";
+        //[NUEVO] material barato con poco stock, para las pruebas de disponibilidad
+        private const string _materialResina = "Resina Económica";
         private const string _sinMaterial = "Sin material disponible";
 
         //datos de las piezas del SeedData (el peso se muestra con coma)
@@ -33,7 +40,7 @@ namespace AppForSEII.UIT.EncargoImpresion {
         private const string _pieza3Peso = "15,2";
         private const string _pieza3Categoria = "Repuestos";
 
-        //pieza sin material disponible (FA 2.2)
+        //pieza que solo admite resina (FA 2.2)
         private const int _pieza4Id = 4;
         private const string _pieza4Nombre = "Maqueta Catedral";
         private const string _pieza4Peso = "400";
@@ -54,17 +61,42 @@ namespace AppForSEII.UIT.EncargoImpresion {
         }
 
 
+        //[NUEVO] ejecuta un UPDATE en la base de datos para poner el stock (en gramos) de un material
+        private void ActualizarStockMaterial(string nombreMaterial, decimal stockGramos) {
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+            using var command = new SqlCommand(
+                "UPDATE Materiales SET StockGramos = @stock WHERE Nombre = @nombre", connection);
+            command.Parameters.AddWithValue("@stock", stockGramos);
+            command.Parameters.AddWithValue("@nombre", nombreMaterial);
+            command.ExecuteNonQuery();
+        }
+
+        //[NUEVO] deja el stock de los materiales como en el SeedData,
+        //para que cada test empiece siempre con los mismos datos
+        private void RestaurarStockInicial() {
+            ActualizarStockMaterial(_materialPLA, 5000m);
+            ActualizarStockMaterial(_materialABS, 3000m);
+            ActualizarStockMaterial(_materialResina, 50m);
+        }
+
         private void Precondition_perform_login() {
             Perform_login(_userEmail, _userPassword);
             //esperamos a que aparezca el email del usuario, lo que indica que el login se ha hecho
             _seleccionarPiezasPO.WaitForBeingVisible(By.LinkText(_userEmail));
         }
 
-        private void InitialStepsForEncargoImpresion() {
-            Precondition_perform_login();
-            //navegamos a la página de seleccionar piezas usando el menú
+        //[NUEVO] navegamos a la página de seleccionar piezas usando el menú
+        private void IrASeleccionarPiezas() {
             _seleccionarPiezasPO.WaitForBeingClickable(By.Id("EncargarImpresion3D"));
             _driver.FindElement(By.Id("EncargarImpresion3D")).Click();
+        }
+
+        private void InitialStepsForEncargoImpresion() {
+            //[NUEVO] cada test empieza con el stock del SeedData
+            RestaurarStockInicial();
+            Precondition_perform_login();
+            IrASeleccionarPiezas();
         }
 
 
@@ -245,27 +277,51 @@ namespace AppForSEII.UIT.EncargoImpresion {
             Assert.True(_detalleEncargoPO.CheckTotalPrice("8,72"));
         }
 
-        [Fact]
+        //[NUEVO] prueba de disponibilidad: actualizamos el stock de la resina en la base de datos
+        //y comprobamos qué material por defecto se muestra para el Soporte (120,5 g)
+        [Theory]
+        [InlineData(50, _materialPLA)]       //sin stock suficiente de resina → el siguiente más barato (PLA)
+        [InlineData(500, _materialResina)]   //con stock suficiente de resina → la resina, que es la más barata
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC3_9_FA2_1_MaterialMasBaratoSinStock_MuestraElSiguienteMasBarato() {
-            //Act
-            InitialStepsForEncargoImpresion();
+        public void UC3_9_FA2_1_MaterialPorDefectoSegunDisponibilidad(int stockResina, string materialEsperado) {
+            //Arrange: ponemos en la base de datos el stock de resina de este caso
+            RestaurarStockInicial();
+            ActualizarStockMaterial(_materialResina, stockResina);
 
-            //Assert: la Resina (0,02 €/g) es la más barata del Soporte, pero solo tiene 50 g y el Soporte pesa 120,5 g,
-            //así que se muestra el siguiente material más barato con stock: el PLA (0,03 €/g)
-            Assert.True(_seleccionarPiezasPO.CheckMaterialPorDefecto(_pieza1Nombre, _materialPLA));
+            //Act
+            Precondition_perform_login();
+            IrASeleccionarPiezas();
+
+            //Assert
+            Assert.True(_seleccionarPiezasPO.CheckMaterialPorDefecto(_pieza1Nombre, materialEsperado));
         }
 
-        [Fact]
+        //[NUEVO] prueba de disponibilidad: actualizamos el stock de la resina en la base de datos
+        //y comprobamos si la Maqueta (400 g, solo admite resina) se puede encargar o no
+        [Theory]
+        [InlineData(0, false)]     //sin resina → no hay material disponible y se notifica al usuario
+        [InlineData(500, true)]    //con resina suficiente → la maqueta tiene material y se puede añadir
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC3_10_FA2_2_SinMaterialDisponible_NotificaAlUsuario() {
-            //Act
-            InitialStepsForEncargoImpresion();
+        public void UC3_10_FA2_2_DisponibilidadDeMaterial(int stockResina, bool disponible) {
+            //Arrange: ponemos en la base de datos el stock de resina de este caso
+            RestaurarStockInicial();
+            ActualizarStockMaterial(_materialResina, stockResina);
 
-            //Assert: la Maqueta solo admite Resina y no hay stock suficiente (50 g < 400 g)
-            Assert.True(_seleccionarPiezasPO.CheckNoMaterial(_pieza4Id));
-            //y no se puede añadir al encargo
-            Assert.True(_seleccionarPiezasPO.CheckAddDisabled(_pieza4Nombre));
+            //Act
+            Precondition_perform_login();
+            IrASeleccionarPiezas();
+
+            //Assert
+            if (disponible) {
+                //la maqueta usa la resina y se puede añadir al encargo
+                Assert.True(_seleccionarPiezasPO.CheckMaterialPorDefecto(_pieza4Nombre, _materialResina));
+                Assert.False(_seleccionarPiezasPO.CheckAddDisabled(_pieza4Nombre));
+            }
+            else {
+                //se avisa de que no hay material disponible y no se puede añadir
+                Assert.True(_seleccionarPiezasPO.CheckNoMaterial(_pieza4Id));
+                Assert.True(_seleccionarPiezasPO.CheckAddDisabled(_pieza4Nombre));
+            }
         }
 
         [Fact]
