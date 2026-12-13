@@ -1,4 +1,5 @@
 @page "/reservas/detailreserva"
+@using System.Globalization
 @using AppForSEII.Web.API
 @using Microsoft.AspNetCore.Authorization
 @inject AppForSEIIAPIClient apiservice
@@ -10,24 +11,24 @@
 
 @if (reserva == null)
 {
-    <p>@(mensaje ?? "Cargando…")</p>
+    <p id="mensajeReserva">@(mensaje ?? "Cargando…")</p>
 }
 else
 {
-    <dl class="row">
+    <dl id="datosReserva" class="row">
         <dt class="col-sm-3">Fecha</dt>
-        <dd class="col-sm-9">@reserva.FechaReserva.ToString("dd/MM/yyyy HH:mm")</dd>
+        <dd id="fechaReserva" class="col-sm-9">@reserva.FechaReserva.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)</dd>
         <dt class="col-sm-3">Nombre</dt>
-        <dd class="col-sm-9">@reserva.NombreCliente</dd>
+        <dd id="nombreCliente" class="col-sm-9">@reserva.NombreCliente</dd>
         <dt class="col-sm-3">Apellidos</dt>
-        <dd class="col-sm-9">@reserva.ApellidosCliente</dd>
+        <dd id="apellidosCliente" class="col-sm-9">@reserva.ApellidosCliente</dd>
         <dt class="col-sm-3">Dirección de facturación</dt>
-        <dd class="col-sm-9">@reserva.DireccionFacturacion</dd>
+        <dd id="direccionFacturacion" class="col-sm-9">@reserva.DireccionFacturacion</dd>
         <dt class="col-sm-3">Método de pago</dt>
-        <dd class="col-sm-9">@reserva.MetodoPago</dd>
+        <dd id="metodoPago" class="col-sm-9">@reserva.MetodoPago</dd>
     </dl>
 
-    <table class="table">
+    <table id="tablaLineas" class="table">
         <thead>
             <tr>
                 <th>Nombre</th>
@@ -49,15 +50,15 @@ else
                     <td>@linea.ImpresoraTipo</td>
                     <td>@linea.ImpresoraDescripcion</td>
                     <td>@linea.TiempoReserva</td>
-                    <td>@linea.PrecioKilovatioHora.ToString("0.00") €</td>
-                    <td>@linea.PrecioReserva.ToString("0.00") €</td>
-                    <td>@linea.PrecioSubtotal.ToString("0.00") €</td>
+                    <td>@Euros(linea.PrecioKilovatioHora)</td>
+                    <td>@Euros(linea.PrecioReserva)</td>
+                    <td>@Euros(linea.PrecioSubtotal)</td>
                 </tr>
             }
         </tbody>
     </table>
 
-    <p class="fw-bold">Precio total: @reserva.PrecioTotal.ToString("0.00") €</p>
+    <p id="precioTotal" class="fw-bold">Precio total: @Euros(reserva.PrecioTotal)</p>
 }
 
 @code {
@@ -78,4 +79,8 @@ else
             mensaje = "No se ha encontrado la reserva.";
         }
     }
+
+    // Siempre con punto decimal, para que se vea igual en cualquier equipo
+    private static string Euros(object valor) =>
+        Convert.ToDecimal(valor).ToString("0.00", CultureInfo.InvariantCulture) + " €";
 }

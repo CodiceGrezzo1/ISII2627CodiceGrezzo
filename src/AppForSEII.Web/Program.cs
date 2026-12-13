@@ -101,12 +101,24 @@ using (var scope = app.Services.CreateScope())
         else
             db.Database.Migrate();
 
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        if (userManager.FindByNameAsync("elena@uclm.es").Result == null)
+        
+                var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var usuariosDePrueba = new[]
         {
-            var user = new ApplicationUser { UserName = "elena@uclm.es", Email = "elena@uclm.es", EmailConfirmed = true };
-            userManager.CreateAsync(user, "Password1234%").Wait();
+            ("elena@uclm.es", "Password1234%"),
+            ("peter@uclm.es", "OtherPass12$")
+        };
+        foreach (var (userName, password) in usuariosDePrueba)
+        {
+            if (userManager.FindByNameAsync(userName).Result == null)
+            {
+                var user = new ApplicationUser { UserName = userName, Email = userName, EmailConfirmed = true };
+                userManager.CreateAsync(user, password).Wait();
+            }
         }
+
+
+
         app.Logger.LogInformation("Base de datos de usuarios del Web preparada.");
     }
     catch (Exception ex)

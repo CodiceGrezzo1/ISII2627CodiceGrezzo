@@ -1,4 +1,5 @@
 @page "/reservas/listimpresorasparareservar"
+@using System.Globalization
 @using AppForSEII.Web.API
 @using Microsoft.AspNetCore.Authorization
 @inject AppForSEIIAPIClient apiservice
@@ -9,6 +10,12 @@
 <PageTitle>Reservar impresora 3D</PageTitle>
 
 <h3>Impresoras para reservar</h3>
+
+@* Aviso del flujo alternativo 7.4: alguna impresora ya no está disponible *@
+@if (!string.IsNullOrEmpty(aviso))
+{
+    <div id="avisoImpresoras" class="alert alert-warning">@aviso</div>
+}
 
 @* Filtros: nombre y tipo *@
 <div class="row mb-3">
@@ -33,7 +40,7 @@
 @* Carrito: botón con el total, que muestra u oculta el detalle *@
 <div class="mb-3">
     <button id="verCarrito" class="btn btn-outline-primary" @onclick="() => mostrarCarrito = !mostrarCarrito">
-        Carrito (@reservaState.Carrito.Count) - @reservaState.PrecioTotal.ToString("0.00") €
+        Carrito (@reservaState.Carrito.Count) - @Euros(reservaState.PrecioTotal)
     </button>
     <button id="reservarImpresoras" class="btn btn-success ms-2" disabled="@(!reservaState.Carrito.Any())" @onclick="ReservarImpresoras">
         Reservar impresoras
@@ -44,11 +51,11 @@
 {
     @if (!reservaState.Carrito.Any())
     {
-        <p>El carrito está vacío.</p>
+        <p id="mensajeCarritoVacio">El carrito está vacío.</p>
     }
     else
     {
-        <table class="table table-sm">
+        <table id="tablaCarrito" class="table table-sm">
             <thead>
                 <tr>
                     <th>Nombre</th>
@@ -67,9 +74,9 @@
                         <td>@linea.Impresora.Modelo</td>
                         <td>@linea.Impresora.Tipo</td>
                         <td>@linea.TiempoReserva</td>
-                        <td>@linea.Subtotal.ToString("0.00") €</td>
+                        <td>@Euros(linea.Subtotal)</td>
                         <td>
-                            <button class="btn btn-sm btn-outline-danger" @onclick="() => QuitarImpresora(linea)">Quitar</button>
+                            <button id="quitar-@linea.Impresora.Id" class="btn btn-sm btn-outline-danger" @onclick="() => QuitarImpresora(linea)">Quitar</button>
                         </td>
                     </tr>
                 }
@@ -85,11 +92,11 @@
 }
 else if (!impresoras.Any())
 {
-    <p>No se han encontrado impresoras disponibles.</p>
+    <p id="mensajeSinImpresoras">No se han encontrado impresoras disponibles.</p>
 }
 else
 {
-    <table class="table">
+    <table id="tablaImpresoras" class="table">
         <thead>
             <tr>
                 <th>Nombre</th>
@@ -109,10 +116,10 @@ else
                     <td>@impresora.Modelo</td>
                     <td>@impresora.Tipo</td>
                     <td>@impresora.Descripcion</td>
-                    <td>@impresora.PrecioKilovatioHora.ToString("0.00") €</td>
-                    <td>@impresora.PrecioReserva.ToString("0.00") €</td>
+                    <td>@Euros(impresora.PrecioKilovatioHora)</td>
+                    <td>@Euros(impresora.PrecioReserva)</td>
                     <td>
-                        <button class="btn btn-sm btn-outline-success" disabled="@YaEnCarrito(impresora)" @onclick="() => AnadirImpresora(impresora)">Añadir</button>
+                        <button id="anadir-@impresora.Id" class="btn btn-sm btn-outline-success" disabled="@YaEnCarrito(impresora)" @onclick="() => AnadirImpresora(impresora)">Añadir</button>
                     </td>
                 </tr>
             }
@@ -125,9 +132,14 @@ else
     private TipoImpresora? tipoSeleccionado;
     private ICollection<ImpresoraParaReservarDTO>? impresoras;
     private bool mostrarCarrito;
+    private string? aviso;
 
     protected override async Task OnInitializedAsync()
     {
+        // Si venimos del formulario porque faltaba alguna impresora (flujo 7.4), se avisa una sola vez
+        aviso = reservaState.Aviso;
+        reservaState.Aviso = null;
+
         await BuscarImpresoras();
     }
 
@@ -156,4 +168,8 @@ else
 
     private void ReservarImpresoras() =>
         navigation.NavigateTo("/reservas/createreserva");
+
+    // Siempre con punto decimal, para que se vea igual en cualquier equipo
+    private static string Euros(object valor) =>
+        Convert.ToDecimal(valor).ToString("0.00", CultureInfo.InvariantCulture) + " €";
 }
