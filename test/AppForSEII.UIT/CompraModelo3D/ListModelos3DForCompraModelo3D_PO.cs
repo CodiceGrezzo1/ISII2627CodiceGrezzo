@@ -6,10 +6,13 @@ namespace AppForSEII.UIT.CompraModelo3D
 {
     /// <summary>
     /// Page Object de /comprasmodelo3d/listmodelos3d (ListModelos3DParaComprar.razor):
-    /// filtros, tabla de modelos, carrito y botón "Comprar modelos".
+    /// opción del menú, filtros, tabla de modelos, carrito y botón "Comprar modelos".
     /// </summary>
     public class ListModelos3DForCompraModelo3D_PO : PageObject
     {
+        // Opción del menú lateral (NavMenu.razor)
+        private By _menuComprarModelos3D = By.Id("ComprarModelos3D");
+
         // Filtros y acciones (ids definidos en la página Razor)
         private By _inputNombre = By.Id("nombre");
         private By _inputCategoria = By.Id("categoria");
@@ -24,6 +27,9 @@ namespace AppForSEII.UIT.CompraModelo3D
         private By _cartLines = By.CssSelector("div.col-md-4 div.d-flex > span");
         private By _cartTotal = By.XPath("//div[contains(@class,'col-md-4')]//strong[contains(normalize-space(.),'Total')]");
         private By _emptyCartMessage = By.CssSelector("div.col-md-4 p.text-muted");
+
+        // Aviso de licencias que caducan en el próximo mes (flujo alternativo 7.4)
+        private By _avisoLicencia = By.Id("avisoLicencia");
 
         public ListModelos3DForCompraModelo3D_PO(IWebDriver driver, ITestOutputHelper output)
             : base(driver, output)
@@ -72,6 +78,14 @@ namespace AppForSEII.UIT.CompraModelo3D
         // Botón "Quitar" de la línea del carrito cuyo texto empieza por "<nombre> x "
         private By RemoveButtonOf(string nombre) =>
             By.XPath($"//div[contains(@class,'col-md-4')]//div[span[starts-with(normalize-space(.),'{nombre} x ')]]//button");
+
+        // Campo numérico de cantidad de licencias de la línea del carrito de ese modelo
+        private By QuantityInputOf(string nombre) =>
+            By.XPath($"//div[contains(@class,'col-md-4')]//div[span[starts-with(normalize-space(.),'{nombre} x ')]]//input[@type='number']");
+
+        // Subtotal (<small>) de la línea del carrito de ese modelo
+        private By SubtotalOf(string nombre) =>
+            By.XPath($"//div[contains(@class,'col-md-4')]//div[span[starts-with(normalize-space(.),'{nombre} x ')]]/small");
 
         private static string Normalize(string text) => Regex.Replace(text ?? "", @"\s+", " ").Trim();
 
@@ -143,6 +157,13 @@ namespace AppForSEII.UIT.CompraModelo3D
         // Acciones
         // ------------------------------------------------------------------
 
+        // Paso 1: el cliente selecciona "Comprar modelos 3D" en el menú principal
+        public void ClickMenuComprarModelos3D()
+        {
+            ClickWhenReady(_menuComprarModelos3D);
+            WaitForBeingVisible(_tablaModelos);
+        }
+
         public void FilterModelos(string nombre = "", string categoria = "")
         {
             WaitForBeingClickable(_inputNombre);
@@ -183,6 +204,21 @@ namespace AppForSEII.UIT.CompraModelo3D
             WaitUntil(() => CartLineOf(nombre) == "", 5);
         }
 
+        // Flujo 7.3: escribe la nueva cantidad de licencias en el campo numérico de la línea del carrito
+        public void SetCantidadLicencias(string nombre, int cantidad)
+        {
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                ClickWhenReady(QuantityInputOf(nombre));              // da el foco al campo
+                var input = _driver.FindElement(QuantityInputOf(nombre));
+                input.SendKeys(Keys.Control + "a");                   // selecciona lo que hubiera
+                input.SendKeys(cantidad.ToString());                  // lo sustituye por la nueva cantidad
+                input.SendKeys(Keys.Tab);                             // dispara el "change" de Blazor
+
+                if (WaitUntil(() => CartLineOf(nombre) == $"{nombre} x {cantidad}", 5)) break;
+            }
+        }
+
         public void ClickBuyButton()
         {
             ClickWhenReady(_buyButton);
@@ -196,6 +232,22 @@ namespace AppForSEII.UIT.CompraModelo3D
         {
             WaitForBeingVisible(_tablaModelos);
             return CheckBodyTable(expectedModelos, _tablaModelos);
+        }
+
+        // Paso 2: la columna "Licencia" (4.ª columna de la tabla) del modelo indicado tiene ese texto
+        public bool CheckLicenciaDeModelo(string nombre, string licenciaEsperada)
+        {
+            WaitForBeingVisible(_tablaModelos);
+            bool ok = WaitUntil(() =>
+                _driver.FindElements(By.CssSelector("#TablaModelos tbody tr")).Any(r =>
+                {
+                    var celdas = r.FindElements(By.TagName("td")).Select(c => Normalize(c.Text)).ToList();
+                    return celdas.Count > 3 && celdas[0] == nombre && celdas[3] == licenciaEsperada;
+                }), 10);
+
+            if (!ok)
+                _output.WriteLine($"Error: no se encontró el modelo '{nombre}' con la licencia '{licenciaEsperada}' en la tabla");
+            return ok;
         }
 
         public bool CheckNoResultsMessage()
@@ -250,6 +302,44 @@ namespace AppForSEII.UIT.CompraModelo3D
                 _output.WriteLine($"Error: \n \t expected total:{expectedTotal} \n \t actual total text:{string.Join(" ", texts)}");
             }
             return ok;
+        }
+
+        // Flujo 7.3: subtotal de la línea del carrito de ese modelo (precio unidad x cantidad de licencias)
+        public bool CheckCartSubtotal(string nombre, decimal expectedSubtotal)
+        {
+            bool ok = WaitUntil(() =>
+                TryParseAmount(_driver.FindElement(SubtotalOf(nombre)).Text, out var subtotal) && subtotal == expectedSubtotal, 10);
+
+            if (!ok)
+            {
+                var texts = _driver.FindElements(SubtotalOf(nombre)).Select(e => e.Text);
+                _output.WriteLine($"Error: \n \t expected subtotal de '{nombre}':{expectedSubtotal} \n \t actual subtotal text:{string.Join(" ", texts)}");
+            }
+            return ok;
+        }
+
+        // Flujo 7.4: el aviso nombra la licencia y el modelo afectados y habla de su caducidad
+        public bool CheckAvisoLicencia(string licencia, string modelo)
+        {
+            bool ok = WaitUntil(() =>
+            {
+                var aviso = _driver.FindElement(_avisoLicencia);
+                string texto = Normalize(aviso.Text);
+                return aviso.Displayed && texto.Contains(licencia) && texto.Contains(modelo) && texto.Contains("expir");
+            }, 10);
+
+            if (!ok)
+            {
+                var textos = _driver.FindElements(_avisoLicencia).Select(e => Normalize(e.Text));
+                _output.WriteLine($"Error: \n \t se esperaba un aviso de la licencia '{licencia}' del modelo '{modelo}' \n \t avisos mostrados:{string.Join(" | ", textos)}");
+            }
+            return ok;
+        }
+
+        // Flujo 7.4 (caso negativo): no se muestra ningún aviso de caducidad
+        public bool CheckNoAvisoLicencia()
+        {
+            return WaitUntil(() => !_driver.FindElements(_avisoLicencia).Any(e => e.Displayed), 5);
         }
     }
 }

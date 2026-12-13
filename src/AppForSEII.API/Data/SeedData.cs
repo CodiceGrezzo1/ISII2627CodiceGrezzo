@@ -116,7 +116,9 @@ public static void SeedModelos3D(ApplicationDbContext dbContext)
         {
             dbContext.LicenciasModelo3D.AddRange(
                 new LicenciaModelo3D { Nombre = "Licencia Personal", FechaExpiracion = DateTime.Now.AddYears(1) },
-                new LicenciaModelo3D { Nombre = "Licencia Comercial", FechaExpiracion = DateTime.Now.AddYears(2) }
+                new LicenciaModelo3D { Nombre = "Licencia Comercial", FechaExpiracion = DateTime.Now.AddYears(2) },
+                // Licencia que expira en menos de un mes: sirve para el flujo alternativo 7.4 (aviso de caducidad)
+                new LicenciaModelo3D { Nombre = "Licencia Temporal", FechaExpiracion = DateTime.Now.AddDays(25) }
             );
             dbContext.SaveChanges();
         }
@@ -127,7 +129,10 @@ public static void SeedModelos3D(ApplicationDbContext dbContext)
 var modelo2 = new Modelo3D { Nombre = "Soporte para Auriculares Magsafe", Categoria = "Accesorios", Formato = FormatoModelo3D.OBJ, Precio = 24.99m, LicenciaModelo3D = licencias[0] };
 var modelo3 = new Modelo3D { Nombre = "Figura Dragón Articulado", Categoria = "Juegos y Figuras", Formato = FormatoModelo3D.TresMF, Precio = 8.50m, LicenciaModelo3D = licencias[1] };
 var modelo4 = new Modelo3D { Nombre = "Engranaje de Recambio M3", Categoria = "Repuestos", Formato = FormatoModelo3D.STL, Precio = 4.75m, LicenciaModelo3D = licencias[1] };
-        dbContext.Modelos3D.AddRange(modelo1, modelo2, modelo3, modelo4);
+        // Modelo con la licencia que caduca pronto (la categoría "Temporal" hace que salga el último de la lista)
+        var licenciaTemporal = licencias.First(l => l.Nombre == "Licencia Temporal");
+        var modelo5 = new Modelo3D { Nombre = "Plantilla Navideña Temporal", Categoria = "Temporal", Formato = FormatoModelo3D.STL, Precio = 3.99m, LicenciaModelo3D = licenciaTemporal };
+        dbContext.Modelos3D.AddRange(modelo1, modelo2, modelo3, modelo4, modelo5);
         dbContext.SaveChanges();
     }
 }

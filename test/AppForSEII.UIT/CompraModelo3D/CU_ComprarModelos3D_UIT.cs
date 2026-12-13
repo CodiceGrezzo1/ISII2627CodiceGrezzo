@@ -15,6 +15,10 @@ namespace AppForSEII.UIT.CompraModelo3D
         private const string _detailUrl = "comprasmodelo3d/detailcompra";
 
         // Datos exactos de SeedData.cs (SeedModelos3D). La tabla se ordena por categoría y luego por nombre.
+        private const string _licenciaPersonal = "Licencia Personal";
+        private const string _licenciaComercial = "Licencia Comercial";
+        private const string _licenciaTemporal = "Licencia Temporal";   // caduca en menos de un mes
+
         private const string _soporteNombre = "Soporte para Auriculares Magsafe";
         private const string _soporteCategoria = "Accesorios";
         private const string _soporteFormato = "OBJ";
@@ -33,6 +37,10 @@ namespace AppForSEII.UIT.CompraModelo3D
         private const string _engranajeCategoria = "Repuestos";
         private const string _engranajeFormato = "STL";
         private const decimal _engranajePrecio = 4.75m;
+
+        private const string _temporalNombre = "Plantilla Navideña Temporal";
+        private const string _temporalCategoria = "Temporal";
+        private const string _temporalFormato = "STL";
 
         // Datos del cliente para rellenar el formulario
         private const string _nombre = "Peter";
@@ -80,7 +88,8 @@ namespace AppForSEII.UIT.CompraModelo3D
                 new[] { _soporteNombre, _soporteCategoria, _soporteFormato },
                 new[] { _jarronNombre, _jarronCategoria, _jarronFormato },
                 new[] { _dragonNombre, _dragonCategoria, _dragonFormato },
-                new[] { _engranajeNombre, _engranajeCategoria, _engranajeFormato }
+                new[] { _engranajeNombre, _engranajeCategoria, _engranajeFormato },
+                new[] { _temporalNombre, _temporalCategoria, _temporalFormato }
             };
 
             // Assert
@@ -280,6 +289,189 @@ namespace AppForSEII.UIT.CompraModelo3D
             Assert.True(_detailsPO.CheckCompraDetails(_nombre, _apellidos, _correo, _direccion, metodoPagoEsperado),
                 "Error: los datos de la compra no son los esperados");
             Assert.Contains(_detailUrl, _driver.Url);
+        }
+
+        // Paso 2 del caso de uso: la lista muestra la licencia de cada modelo
+        [Theory]
+        [InlineData(_soporteNombre, _licenciaPersonal)]
+        [InlineData(_jarronNombre, _licenciaPersonal)]
+        [InlineData(_dragonNombre, _licenciaComercial)]
+        [InlineData(_engranajeNombre, _licenciaComercial)]
+        [InlineData(_temporalNombre, _licenciaTemporal)]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_11_ListadoMuestraLaLicenciaDeCadaModelo(string nombreModelo, string licenciaEsperada)
+        {
+            // Arrange
+            LoginAndGoToList();
+
+            // Assert
+            Assert.True(_listPO.CheckLicenciaDeModelo(nombreModelo, licenciaEsperada));
+        }
+
+        // Flujo alternativo 7.3: cambiar la cantidad de licencias actualiza el subtotal de la línea y el total
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_12_CambiarCantidadDeLicencias_ActualizaSubtotalYTotal()
+        {
+            // Arrange
+            LoginAndGoToList();
+            _listPO.AddModeloToCart(_jarronNombre);
+            _listPO.AddModeloToCart(_engranajeNombre);
+
+            // Act
+            _listPO.SetCantidadLicencias(_jarronNombre, 3);
+
+            // Assert
+            Assert.True(_listPO.CheckCartLines($"{_jarronNombre} x 3", $"{_engranajeNombre} x 1"));
+            Assert.True(_listPO.CheckCartSubtotal(_jarronNombre, _jarronPrecio * 3));
+            Assert.True(_listPO.CheckCartSubtotal(_engranajeNombre, _engranajePrecio));
+            Assert.True(_listPO.CheckCartTotal(_jarronPrecio * 3 + _engranajePrecio));
+        }
+
+        // Paso 5: el formulario muestra los modelos seleccionados con categoría, licencia, formato, precio y subtotal
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_13_Formulario_MuestraLosModelosSeleccionados()
+        {
+            // Arrange
+            LoginAndGoToList();
+            _listPO.AddModeloToCart(_jarronNombre);
+            _listPO.SetCantidadLicencias(_jarronNombre, 2);
+
+            // Act
+            _listPO.ClickBuyButton();
+
+            // Assert
+            Assert.True(_createPO.CheckModeloSeleccionado(
+                _jarronNombre, _jarronCategoria, _licenciaPersonal, _jarronFormato,
+                cantidad: 2, precio: _jarronPrecio, subtotal: _jarronPrecio * 2));
+        }
+
+        // Pasos 5 y 6: solo se ofrece tarjeta de crédito y PayPal, y el botón se llama "Confirmar y pagar"
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_14_Formulario_MetodosDePagoYBotonConfirmarYPagar()
+        {
+            // Arrange
+            LoginAndGoToList();
+            _listPO.AddModeloToCart(_jarronNombre);
+
+            // Act
+            _listPO.ClickBuyButton();
+            _createPO.WaitForBeingVisible(By.Id("confirmar"));
+
+            // Assert
+            var esperados = new List<string> { "TarjetaCredito", "Paypal" };
+            Assert.True(esperados.SequenceEqual(_createPO.GetMetodoPagoValues(), StringComparer.OrdinalIgnoreCase));
+            Assert.Equal("Confirmar y pagar", _createPO.GetConfirmarButtonText());
+        }
+
+        // Paso 7: el detalle de la compra muestra los modelos comprados, la descripción y el precio total
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_15_DetalleDeLaCompra_MuestraModelosCompradosDescripcionYTotal()
+        {
+            // Arrange
+            LoginAndGoToList();
+            _listPO.AddModeloToCart(_jarronNombre);
+            _listPO.AddModeloToCart(_dragonNombre, veces: 2);
+            _listPO.ClickBuyButton();
+            _createPO.FillFormularioCompra(_nombre, _apellidos, _correo, _direccion, _descripcion, "Paypal");
+
+            // Act
+            _createPO.PressConfirmarCompra();
+            try
+            {
+                _detailsPO.WaitForBeingVisible(By.XPath("//p[strong[contains(normalize-space(.),'Número de compra')]]"));
+            }
+            catch (WebDriverTimeoutException)
+            {
+                Assert.Fail($"No se llegó al detalle de la compra. Errores en el formulario: {_createPO.GetErrorsText()}");
+            }
+
+            // Assert
+            var esperados = new List<(string nombre, string categoria, string formato, int cantidad, decimal precio, decimal subtotal)>
+            {
+                (_jarronNombre, _jarronCategoria, _jarronFormato, 1, _jarronPrecio, _jarronPrecio),
+                (_dragonNombre, _dragonCategoria, _dragonFormato, 2, _dragonPrecio, _dragonPrecio * 2)
+            };
+            Assert.True(_detailsPO.CheckModelosComprados(esperados));
+            Assert.True(_detailsPO.CheckDescripcionYPrecioTotal(_descripcion, _jarronPrecio + _dragonPrecio * 2));
+        }
+
+        // Paso 1: el cliente selecciona "Comprar modelos 3D" en el menú principal
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_16_Paso1_SeleccionarComprarModelos3DEnElMenu_MuestraElListado()
+        {
+            // Arrange: iniciamos sesión y nos quedamos en la página de inicio
+            Perform_login(_userEmail, _userPassword);
+            _listPO.WaitForBeingVisible(By.LinkText(_userEmail));
+
+            // Act
+            _listPO.ClickMenuComprarModelos3D();
+
+            // Assert
+            Assert.Contains(_listUrl, _driver.Url);
+            Assert.True(_listPO.CheckEmptyCart());
+        }
+
+        // Flujo alternativo 7.4: si una licencia expira en el próximo mes se informa al cliente (en la lista y en el formulario)
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_17_Flujo7_4_LicenciaQueCaducaPronto_AvisaAlCliente()
+        {
+            // Arrange
+            LoginAndGoToList();
+
+            // Act
+            _listPO.AddModeloToCart(_temporalNombre);
+
+            // Assert: aviso en el carrito
+            Assert.True(_listPO.CheckAvisoLicencia(_licenciaTemporal, _temporalNombre));
+
+            // Act + Assert: el aviso también aparece al pasar al formulario de compra
+            _listPO.ClickBuyButton();
+            Assert.True(_createPO.CheckAvisoLicencia(_licenciaTemporal, _temporalNombre));
+        }
+
+        // Flujo alternativo 7.4 (caso negativo): una licencia que no caduca pronto no genera aviso
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_18_Flujo7_4_LicenciaQueNoCaducaPronto_NoMuestraAviso()
+        {
+            // Arrange
+            LoginAndGoToList();
+
+            // Act
+            _listPO.AddModeloToCart(_jarronNombre);
+
+            // Assert
+            Assert.True(_listPO.CheckCartLines($"{_jarronNombre} x 1"));
+            Assert.True(_listPO.CheckNoAvisoLicencia());
+        }
+
+        // Flujo alternativo 7.1: falta un dato obligatorio (nombre, apellidos o dirección): se notifica y se vuelve al paso 5
+        [Theory]
+        [InlineData("", _apellidos, _direccion)]
+        [InlineData(_nombre, "", _direccion)]
+        [InlineData(_nombre, _apellidos, "")]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_19_Flujo7_1_DatoObligatorioSinRellenar_MuestraErrorYSigueEnElFormulario(
+            string nombre, string apellidos, string direccion)
+        {
+            // Arrange
+            LoginAndGoToList();
+            _listPO.AddModeloToCart(_jarronNombre);
+            _listPO.ClickBuyButton();
+            _createPO.FillFormularioCompra(nombre, apellidos, _correo, direccion, _descripcion, "TarjetaCredito");
+
+            // Act
+            _createPO.PressConfirmarCompra();
+
+            // Assert
+            Assert.True(_createPO.CheckErrorIsShown());
+            Assert.Contains(_createUrl, _driver.Url);
         }
     }
 }
