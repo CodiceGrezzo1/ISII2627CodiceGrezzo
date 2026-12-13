@@ -6,7 +6,7 @@ namespace AppForSEII.UIT.CompraModelo3D
 {
     /// <summary>
     /// Page Object de /comprasmodelo3d/createcompra (CreateCompraModelo3D.razor):
-    /// formulario de datos del cliente, método de pago y resumen del carrito.
+    /// formulario de datos del cliente, método de pago, tabla de modelos seleccionados y resumen del carrito.
     /// </summary>
     public class CreateCompraModelo3D_PO : PageObject
     {
@@ -28,12 +28,26 @@ namespace AppForSEII.UIT.CompraModelo3D
         private By _resumenLines = By.XPath("//div[contains(@class,'col-md-4')]/p[not(strong)]");
         private By _resumenTotal = By.XPath("//div[contains(@class,'col-md-4')]/p[strong]");
 
+        // Tabla "Modelos seleccionados" (columna izquierda, paso 5 del caso de uso)
+        private By _filasSeleccionados = By.CssSelector("#TablaSeleccionados tbody tr");
+
+        // Aviso de licencias que caducan en el próximo mes (flujo alternativo 7.4)
+        private By _avisoLicencia = By.Id("avisoLicencia");
+
         public CreateCompraModelo3D_PO(IWebDriver driver, ITestOutputHelper output)
             : base(driver, output)
         {
         }
 
         private static string Normalize(string text) => Regex.Replace(text ?? "", @"\s+", " ").Trim();
+
+        // Importe de un texto como "12,5 €" o "12.5 €" (null si no hay número)
+        private static decimal? Amount(string text)
+        {
+            var m = Regex.Match(text ?? "", @"\d+(?:[.,]\d+)?");
+            if (!m.Success) return null;
+            return decimal.Parse(m.Value.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture);
+        }
 
         private bool WaitUntil(Func<bool> condition, int seconds)
         {
@@ -72,7 +86,7 @@ namespace AppForSEII.UIT.CompraModelo3D
         // Acciones
         // ------------------------------------------------------------------
 
-        // metodoPago es el value de la opción: "TarjetaCredito", "Paypal" o "Bizum"
+        // metodoPago es el value de la opción: "TarjetaCredito" o "Paypal"
         public void FillFormularioCompra(string nombre, string apellidos, string correo,
             string direccion, string? descripcion, string metodoPago)
         {
@@ -121,6 +135,21 @@ namespace AppForSEII.UIT.CompraModelo3D
             return _driver.FindElement(_direccionFacturacion).GetAttribute("value") ?? "";
         }
 
+        // Paso 5: values de las opciones del desplegable de método de pago (en el orden en que aparecen)
+        public List<string> GetMetodoPagoValues()
+        {
+            WaitForBeingVisible(_metodoPago);
+            var select = new SelectElement(_driver.FindElement(_metodoPago));
+            return select.Options.Select(o => o.GetAttribute("value") ?? "").ToList();
+        }
+
+        // Paso 6: texto del botón de confirmar (la página lo llama "Confirmar y pagar")
+        public string GetConfirmarButtonText()
+        {
+            WaitForBeingVisible(_confirmarButton);
+            return Normalize(_driver.FindElement(_confirmarButton).Text);
+        }
+
         // true si aparece algún error (resumen de validación o mensaje de error de la API)
         public bool CheckErrorIsShown()
         {
@@ -159,7 +188,50 @@ namespace AppForSEII.UIT.CompraModelo3D
                     && decimal.Parse(m.Value.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture) == expectedTotal;
             }, 10);
         }
+
+        // Paso 5: la tabla "Modelos seleccionados" tiene una fila con estas columnas:
+        // Nombre | Categoría | Licencia | Formato | Licencias | Precio | Subtotal
+        public bool CheckModeloSeleccionado(string nombre, string categoria, string licencia, string formato,
+            int cantidad, decimal precio, decimal subtotal)
+        {
+            bool ok = WaitUntil(() =>
+                _driver.FindElements(_filasSeleccionados).Any(r =>
+                {
+                    var c = r.FindElements(By.TagName("td")).Select(t => Normalize(t.Text)).ToList();
+                    return c.Count == 7
+                        && c[0] == nombre
+                        && c[1] == categoria
+                        && c[2] == licencia
+                        && c[3] == formato
+                        && c[4] == cantidad.ToString()
+                        && Amount(c[5]) == precio
+                        && Amount(c[6]) == subtotal;
+                }), 10);
+
+            if (!ok)
+            {
+                var actual = _driver.FindElements(_filasSeleccionados).Select(r => Normalize(r.Text));
+                _output.WriteLine($"Error: \n \t expected fila:{nombre} | {categoria} | {licencia} | {formato} | {cantidad} | {precio} | {subtotal} \n \t actual filas:{string.Join(" // ", actual)}");
+            }
+            return ok;
+        }
+
+        // Flujo 7.4: el formulario también avisa de la licencia que caduca pronto
+        public bool CheckAvisoLicencia(string licencia, string modelo)
+        {
+            bool ok = WaitUntil(() =>
+            {
+                var aviso = _driver.FindElement(_avisoLicencia);
+                string texto = Normalize(aviso.Text);
+                return aviso.Displayed && texto.Contains(licencia) && texto.Contains(modelo) && texto.Contains("expir");
+            }, 10);
+
+            if (!ok)
+            {
+                var textos = _driver.FindElements(_avisoLicencia).Select(e => Normalize(e.Text));
+                _output.WriteLine($"Error: \n \t se esperaba un aviso de la licencia '{licencia}' del modelo '{modelo}' \n \t avisos mostrados:{string.Join(" | ", textos)}");
+            }
+            return ok;
+        }
     }
 }
-
- 
