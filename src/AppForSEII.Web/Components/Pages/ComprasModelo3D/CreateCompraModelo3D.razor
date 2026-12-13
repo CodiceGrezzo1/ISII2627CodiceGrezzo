@@ -24,6 +24,49 @@
     {
         <div class="row">
             <div class="col-md-8">
+                @* Paso 5: lista de modelos seleccionados *@
+                <h5>Modelos seleccionados</h5>
+                <table class="table table-sm" id="TablaSeleccionados">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Categoría</th>
+                            <th>Licencia</th>
+                            <th>Formato</th>
+                            <th>Licencias</th>
+                            <th>Precio</th>
+                            <th>Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in compraState.Items)
+                        {
+                            <tr>
+                                <td>@item.Modelo.Nombre</td>
+                                <td>@item.Modelo.Categoria</td>
+                                <td>@item.Modelo.LicenciaNombre</td>
+                                <td>@item.Modelo.Formato</td>
+                                <td>@item.CantidadLicencias</td>
+                                <td>@item.Modelo.Precio €</td>
+                                <td>@item.Subtotal €</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+                @* 7.4: aviso de licencias que caducan pronto *@
+                @if (compraState.AvisosLicencias.Any())
+                {
+                    <div class="alert alert-info" id="avisoLicencia">
+                        <ul class="mb-0">
+                            @foreach (var aviso in compraState.AvisosLicencias)
+                            {
+                                <li>@aviso</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
                 <EditForm Model="compra" OnValidSubmit="Confirmar">
                     <DataAnnotationsValidator />
                     <ValidationSummary />
@@ -51,14 +94,14 @@
                     <div class="mb-3">
                         <label class="form-label">Método de pago</label>
                         <InputSelect class="form-select" @bind-Value="compra.MetodoPago" id="metodoPago">
-                            @foreach (var metodo in Enum.GetValues<MetodoPago>())
+                            @foreach (var metodo in Enum.GetValues<MetodoPago>().Where(m => !m.ToString().Equals("bizum", StringComparison.OrdinalIgnoreCase)))
                             {
                                 <option value="@metodo">@metodo</option>
                             }
                         </InputSelect>
                     </div>
 
-                    <button type="submit" class="btn btn-primary" id="confirmar">Confirmar compra</button>
+                    <button type="submit" class="btn btn-primary" id="confirmar">Confirmar y pagar</button>
                     <a class="btn btn-outline-secondary" href="/comprasmodelo3d/listmodelos3d">Volver</a>
                 </EditForm>
 

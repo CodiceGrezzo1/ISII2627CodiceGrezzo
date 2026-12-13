@@ -242,10 +242,10 @@ namespace AppForSEII.UIT.CompraModelo3D
             Assert.True(_createPO.CheckResumenLines($"{_jarronNombre} x 1"));
         }
 
+        // El caso de uso solo contempla tarjeta de crédito y PayPal (Bizum ya no se ofrece en el formulario)
         [Theory]
         [InlineData("TarjetaCredito", "tarjetaCredito")]
         [InlineData("Paypal", "paypal")]
-        [InlineData("Bizum", "bizum")]
         [Trait("LevelTesting", "Funcional Testing")]
         public void UC1_10_FlujoBasico_CompraCompleta_MuestraDetalle(string metodoPagoSeleccionado, string metodoPagoEsperado)
         {
