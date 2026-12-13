@@ -21,12 +21,15 @@ public class LineaCarritoReserva
 public class ReservaStateContainer
 {
     // Lo que se enviará a la API al confirmar la reserva
-    public ReservaForCreateDTO Reserva { get; private set; } = new ReservaForCreateDTO();
+    public ReservaForCreateDTO Reserva { get; private set; } = NuevaReserva();
 
     // Lo que se muestra en pantalla: cada impresora elegida con su tiempo
     public List<LineaCarritoReserva> Carrito { get; } = new List<LineaCarritoReserva>();
 
     public decimal PrecioTotal { get; private set; }
+
+    // Aviso para el cliente (flujo alternativo 7.4): se muestra en la lista de impresoras
+    public string? Aviso { get; set; }
 
     // Añade una impresora al carrito (una hora por defecto), sin duplicados
     public void AddImpresoraToReserva(ImpresoraParaReservarDTO impresora)
@@ -52,6 +55,14 @@ public class ReservaStateContainer
         ComputeTotalPrice();
     }
 
+    // Quita del carrito la impresora con ese id (si está)
+    public void RemoveImpresoraById(int impresoraId)
+    {
+        var linea = Carrito.FirstOrDefault(l => l.Impresora.Id == impresoraId);
+        if (linea != null)
+            RemoveImpresoraFromReserva(linea);
+    }
+
     // Cambia el tiempo de reserva de una impresora (flujo alternativo 7.3)
     public void ChangeTiempo(LineaCarritoReserva linea, TiempoReserva tiempo)
     {
@@ -66,8 +77,14 @@ public class ReservaStateContainer
     public void ClearReservaCart()
     {
         Carrito.Clear();
-        Reserva = new ReservaForCreateDTO();
+        Reserva = NuevaReserva();
         PrecioTotal = 0;
+    }
+
+    // Crea una reserva con la lista de líneas ya inicializada (NSwag la deja a null)
+    private static ReservaForCreateDTO NuevaReserva()
+    {
+        return new ReservaForCreateDTO { Lineas = new List<LineaReservaForCreateDTO>() };
     }
 
     private void ComputeTotalPrice()

@@ -82,10 +82,50 @@ builder.Services.AddScoped<AppForSEII.Web.ReservaStateContainer>();
 
 builder.Services.AddScoped<AppForSEII.Web.CompraModelo3DStateContainer>();
 
+builder.Services.AddScoped<AppForSEII.Web.CompraAccesoriosStateContainer>();
+
 // Registro mi StateContainer de encargos de impresión para que pueda inyectarse en Seleccionarpiezas3d y Crearencargoimpresion
 builder.Services.AddScoped<AppForSEII.Web.EncargoImpresionStateContainer>();
 
 var app = builder.Build();
+
+// Crea la base de datos de usuarios del Web (si no existe) y un usuario de prueba ya confirmado
+using (var scope = app.Services.CreateScope())
+{
+    try
+    {
+        app.Logger.LogInformation("Preparando la base de datos de usuarios del Web...");
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        if (connection2Database == "SQLite")
+            db.Database.EnsureCreated();
+        else
+            db.Database.Migrate();
+
+        
+                var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var usuariosDePrueba = new[]
+        {
+            ("elena@uclm.es", "Password1234%"),
+            ("peter@uclm.es", "OtherPass12$")
+        };
+        foreach (var (userName, password) in usuariosDePrueba)
+        {
+            if (userManager.FindByNameAsync(userName).Result == null)
+            {
+                var user = new ApplicationUser { UserName = userName, Email = userName, EmailConfirmed = true };
+                userManager.CreateAsync(user, password).Wait();
+            }
+        }
+
+
+
+        app.Logger.LogInformation("Base de datos de usuarios del Web preparada.");
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Error preparando la base de datos de usuarios del Web.");
+    }
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

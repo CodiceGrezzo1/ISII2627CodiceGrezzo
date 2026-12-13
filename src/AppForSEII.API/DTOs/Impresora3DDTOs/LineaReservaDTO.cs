@@ -29,36 +29,27 @@ namespace AppForSEII.API.DTOs.ReservaDTOs
             PrecioSubtotal = precioSubtotal;
         }
 
-        public override bool Equals(object? obj)
+                public override bool Equals(object? obj)
         {
-            return obj is LineaReservaDTO dto &&
-                ImpresoraId == dto.ImpresoraId &&
-                ImpresoraNombre == dto.ImpresoraNombre &&
-                ImpresoraModelo == dto.ImpresoraModelo &&
-                ImpresoraTipo == dto.ImpresoraTipo &&
-                ImpresoraDescripcion == dto.ImpresoraDescripcion &&
-                PrecioKilovatioHora == dto.PrecioKilovatioHora &&
-                PrecioReserva == dto.PrecioReserva &&
-                TiempoReserva == dto.TiempoReserva &&
-                PrecioSubtotal == dto.PrecioSubtotal;
+            return obj is LineaReservaDTO dTO &&
+                   ImpresoraId == dTO.ImpresoraId &&
+                   ImpresoraNombre == dTO.ImpresoraNombre &&
+                   ImpresoraModelo == dTO.ImpresoraModelo &&
+                   ImpresoraTipo == dTO.ImpresoraTipo &&
+                   ImpresoraDescripcion == dTO.ImpresoraDescripcion &&
+                   PrecioKilovatioHora == dTO.PrecioKilovatioHora &&
+                   PrecioReserva == dTO.PrecioReserva &&
+                   TiempoReserva == dTO.TiempoReserva &&
+                   PrecioSubtotal == dTO.PrecioSubtotal;
         }
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(
-                HashCode.Combine(
-                    ImpresoraId,
-                    ImpresoraNombre,
-                    ImpresoraModelo,
-                    ImpresoraTipo,
-                    ImpresoraDescripcion,
-                    PrecioKilovatioHora,
-                    PrecioReserva,
-                    TiempoReserva
-                ),
-                PrecioSubtotal
-            );
+            return HashCode.Combine(ImpresoraId, ImpresoraNombre, ImpresoraModelo, ImpresoraTipo,
+                PrecioReserva, TiempoReserva, PrecioSubtotal);
         }
+
+        
 
     }
 }

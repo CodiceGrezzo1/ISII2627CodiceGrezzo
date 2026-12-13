@@ -2,9 +2,11 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using AppForSEII.Web
 @using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Components.Authorization
 @inject IAppForSEIIAPIClient apiservice
 @inject CompraModelo3DStateContainer compraState
 @inject NavigationManager navigation
+@inject AuthenticationStateProvider authStateProvider
 
 <PageTitle>Confirmar compra</PageTitle>
 
@@ -22,6 +24,49 @@
     {
         <div class="row">
             <div class="col-md-8">
+                @* Paso 5: lista de modelos seleccionados *@
+                <h5>Modelos seleccionados</h5>
+                <table class="table table-sm" id="TablaSeleccionados">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Categoría</th>
+                            <th>Licencia</th>
+                            <th>Formato</th>
+                            <th>Licencias</th>
+                            <th>Precio</th>
+                            <th>Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in compraState.Items)
+                        {
+                            <tr>
+                                <td>@item.Modelo.Nombre</td>
+                                <td>@item.Modelo.Categoria</td>
+                                <td>@item.Modelo.LicenciaNombre</td>
+                                <td>@item.Modelo.Formato</td>
+                                <td>@item.CantidadLicencias</td>
+                                <td>@item.Modelo.Precio €</td>
+                                <td>@item.Subtotal €</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+                @* 7.4: aviso de licencias que caducan pronto *@
+                @if (compraState.AvisosLicencias.Any())
+                {
+                    <div class="alert alert-info" id="avisoLicencia">
+                        <ul class="mb-0">
+                            @foreach (var aviso in compraState.AvisosLicencias)
+                            {
+                                <li>@aviso</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
                 <EditForm Model="compra" OnValidSubmit="Confirmar">
                     <DataAnnotationsValidator />
                     <ValidationSummary />
@@ -49,14 +94,14 @@
                     <div class="mb-3">
                         <label class="form-label">Método de pago</label>
                         <InputSelect class="form-select" @bind-Value="compra.MetodoPago" id="metodoPago">
-                            @foreach (var metodo in Enum.GetValues<MetodoPago>())
+                            @foreach (var metodo in Enum.GetValues<MetodoPago>().Where(m => !m.ToString().Equals("bizum", StringComparison.OrdinalIgnoreCase)))
                             {
                                 <option value="@metodo">@metodo</option>
                             }
                         </InputSelect>
                     </div>
 
-                    <button type="submit" class="btn btn-primary" id="confirmar">Confirmar compra</button>
+                    <button type="submit" class="btn btn-primary" id="confirmar">Confirmar y pagar</button>
                     <a class="btn btn-outline-secondary" href="/comprasmodelo3d/listmodelos3d">Volver</a>
                 </EditForm>
 
@@ -82,9 +127,27 @@
     private CompraModelo3DForCreateDTO compra => compraState.Compra;
     private string? error;
 
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await authStateProvider.GetAuthenticationStateAsync();
+        compra.UserNameCliente = ObtenerNombreUsuario(estado.User);
+        compraState.PrepararLineas();
+    }
+
+    private static string ObtenerNombreUsuario(System.Security.Claims.ClaimsPrincipal user)
+    {
+        return user.Identity?.Name
+            ?? user.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value
+            ?? user.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
+            ?? user.FindFirst("preferred_username")?.Value
+            ?? string.Empty;
+    }
+
     private async Task Confirmar()
     {
         error = null;
+        var estado = await authStateProvider.GetAuthenticationStateAsync();
+        compra.UserNameCliente = ObtenerNombreUsuario(estado.User);
         compraState.PrepararLineas();
 
         try
@@ -93,9 +156,15 @@
             compraState.ClearCart();
             navigation.NavigateTo($"/comprasmodelo3d/detailcompra?CompraID={creada.Id}");
         }
+        catch (ApiException<ValidationProblemDetails> ex)
+        {
+            var errores = ex.Result.Errors
+                .SelectMany(e => e.Value.Select(v => $"{e.Key}: {v}"));
+            error = $"Los datos de la compra no son válidos. {string.Join(" ", errores)}";
+        }
         catch (ApiException ex) when (ex.StatusCode == 400)
         {
-            error = "Los datos de la compra no son válidos. Revisa el formulario.";
+            error = $"Los datos de la compra no son válidos: {ex.Response}";
         }
         catch (ApiException ex)
         {
