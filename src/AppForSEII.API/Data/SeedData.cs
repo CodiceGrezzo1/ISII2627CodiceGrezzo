@@ -21,6 +21,16 @@ namespace AppForSEII.API.Data {
                 logger.LogError(ex, "An error occurred seeding the Users in the Database.");
             }
 
+            // Si peter@uclm.es se creó en su día como usuario normal, lo dejamos como Cliente
+            // (la compra de modelos 3D busca al cliente con OfType<Cliente>()). Si ya es Cliente no hace nada.
+            try {
+                dbContext.Database.ExecuteSqlRaw(
+                    "UPDATE AspNetUsers SET Discriminator = 'Cliente' WHERE UserName = 'peter@uclm.es' AND Discriminator <> 'Cliente'");
+            }
+            catch (Exception ex) {
+                logger.LogError(ex, "An error occurred fixing the type of the user peter@uclm.es.");
+            }
+
             // ---> AQUÍ LLAMAMOS A TU MÉTODO PARA LAS IMPRESORAS <---
             try {
                 SeedImpresoras3D(dbContext);
