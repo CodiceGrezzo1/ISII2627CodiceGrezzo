@@ -55,6 +55,8 @@ else
         <thead>
             <tr>
                 <th scope="col">Pieza</th>
+                @* [NUEVO] Material con el que se imprime la pieza (paso 7) *@
+                <th scope="col">Material</th>
                 <th scope="col">Categoría</th>
                 <th scope="col">Peso</th>
                 <th scope="col">Cantidad</th>
@@ -67,6 +69,8 @@ else
             {
                 <tr id="EncargoItem_@linea.Pieza3D?.Nombre">
                     <td>@linea.Pieza3D?.Nombre</td>
+                    @* [NUEVO] Material con el que se imprime la pieza (paso 7) *@
+                    <td>@linea.MaterialNombre</td>
                     <td>@linea.Pieza3D?.Categoria</td>
                     <td>@linea.Pieza3D?.Peso</td>
                     <td>@linea.Cantidad</td>
@@ -76,9 +80,9 @@ else
             }
         </tbody>
         <tfoot>
-            @* Colapso cinco columnas para alinear el precio total con la columna Subtotal *@
+            @* Colapso seis columnas para alinear el precio total con la columna Subtotal *@
             <tr>
-                <th scope="row" colspan="5" class="text-end">Precio Total</th>
+                <th scope="row" colspan="6" class="text-end">Precio Total</th>
                 <td id="TotalPrice">@encargo.PrecioTotal €</td>
             </tr>
         </tfoot>

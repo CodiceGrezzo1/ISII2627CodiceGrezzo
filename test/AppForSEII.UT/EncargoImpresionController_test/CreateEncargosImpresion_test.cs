@@ -33,6 +33,7 @@ namespace AppForSEII.UT.EncargosImpresionController_test
             };
 
             var material = new Material("PLA", 0.05m, 1000m);
+             piezas[0].MaterialesValidos.Add(material); // <-- NUEVA LÍNEA: el PLA es material válido de la figura (FA 7.3)
 
             _context.Users.Add(cliente);
             _context.AddRange(piezas);

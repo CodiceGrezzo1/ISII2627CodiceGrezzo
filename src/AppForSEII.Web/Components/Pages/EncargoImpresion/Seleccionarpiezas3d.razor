@@ -23,7 +23,7 @@
 
 <div class="container-fluid">
     <div class="row">
-        @* Muestro este aviso si ocurre algún error o falta seleccionar material *@
+        @* Muestro este aviso si ocurre algún error, si una pieza no tiene material o si faltó material al confirmar *@
         @if (!string.IsNullOrEmpty(messageError))
         {
             <div class="row alert alert-danger" role="alert" id="MessageError">
@@ -33,15 +33,16 @@
 
         @* Barra superior con el contador de piezas, el botón del carrito y el botón de continuar *@
         <div class="d-flex justify-content-between">
-            <div><b>Piezas seleccionadas:</b> @encargo.LineasEncargo.Count</div>
+            <div><b>Piezas seleccionadas:</b> <span id="NumPiezasSeleccionadas">@encargo.LineasEncargo.Count</span></div>
             <div>
                 <button type="button" class="btn btn-outline-primary" id="showEncargoCart" @onclick="@ToggleEncargoCart">
-                    Carrito: @encargoState.PrecioTotal €
+                    Carrito: @encargoState.PrecioTotal.ToString("0.00") €
                 </button>
             </div>
-            @* Desactivo el botón de encargar si todavía no he añadido ninguna pieza *@
+            @* Desactivo el botón si todavía no he añadido ninguna pieza (FA 5) *@
+            @* [NUEVO] El botón se llama "Finalizar encargo" como en el caso de uso (paso 4) *@
             <button type="button" class="btn btn-primary" id="Encargar" @onclick="@EncargarPiezas" disabled="@encargarButtonDisabled">
-                Encargar piezas
+                Finalizar encargo
             </button>
         </div>
     </div>
@@ -69,16 +70,7 @@
                 <option value="HerramientasYAccesorios">HerramientasYAccesorios</option>
             </select>
 
-            <div class="input-group-prepend">
-                <span class="input-group-text">Material</span>
-            </div>
-            @* Selecciono aquí el material con el que quiero añadir las piezas *@
-            <select class="form-select" @bind="materialSeleccionadoId" id="selectMaterial">
-                @foreach (var mat in materiales)
-                {
-                    <option value="@mat.Id">@mat.Nombre</option>
-                }
-            </select>
+            @* [NUEVO] Ya no hay desplegable de material: cada pieza usa su material por defecto (FA 2.1) *@
 
             <div class="input-group-append">
                 @* Lanzo la búsqueda con los filtros elegidos *@
@@ -95,7 +87,7 @@
             @* Si no hay piezas disponibles, aviso al usuario; si hay, pinto la tabla *@
             @if (piezas is null || piezas.Count == 0)
             {
-                <p><em>There are no piezas 3D available</em></p>
+                <p id="NoPiezasMessage"><em>There are no piezas 3D available</em></p>
             }
             else
             {
@@ -106,6 +98,9 @@
                                 <th>Nombre</th>
                                 <th>Peso</th>
                                 <th>Categoría</th>
+                                @* [NUEVO] Material por defecto de cada pieza y su precio (paso 2) *@
+                                <th>Material</th>
+                                <th>Precio</th>
                                 <th>Añadir</th>
                             </tr>
                         </thead>
@@ -116,9 +111,21 @@
                                     <td>@pieza.Nombre</td>
                                     <td>@pieza.Peso</td>
                                     <td>@pieza.Categoria</td>
+                                    @if (pieza.MaterialPorDefecto != null)
+                                    {
+                                        <td>@pieza.MaterialPorDefecto.Nombre</td>
+                                        <td>@CalcularPrecioUnidad(pieza).ToString("0.00") €</td>
+                                    }
+                                    else
+                                    {
+                                        @* [NUEVO] FA 2.2: aviso de que no hay material disponible para imprimir la pieza *@
+                                        <td colspan="2" class="text-danger" id="NoMaterial_@pieza.Id">Sin material disponible</td>
+                                    }
                                     <td>
                                         @* Añado la pieza seleccionada al estado del encargo *@
-                                        <button type="button" class="btn btn-outline-secondary" id="piezaToAdd_@pieza.Nombre" @onclick="@(() => AddPieza(pieza))">
+                                        @* [NUEVO] Si la pieza no tiene material, no se puede añadir *@
+                                        <button type="button" class="btn btn-outline-secondary" id="piezaToAdd_@pieza.Nombre"
+                                                @onclick="@(() => AddPieza(pieza))" disabled="@(pieza.MaterialPorDefecto == null)">
                                             Add
                                         </button>
                                     </td>
@@ -136,12 +143,12 @@
             <div class="col-md-3">
                 <div class="d-grid gap-2">
                     <h4>Encargo Cart</h4>
-                    @foreach (LineaEncargoForCreateDTO linea in encargo.LineasEncargo)
+                    @foreach (LineaEncargoForCreateDTO linea in encargo.LineasEncargo.ToList())
                     {
-                        var info = ObtenerInfoLinea(linea);
                         @* Al pulsar sobre una línea en el carrito, la quito de la selección *@
                         <button type="button" class="btn btn-outline-secondary" id="LineaSelected_@linea.Pieza3DID" @onclick="@(() => RemoveLineaEncargo(linea))">
-                            @info.Nombre (@info.PrecioUnidad € x @linea.Cantidad)
+                            @encargoState.GetPieza(linea)?.Nombre - @encargoState.GetMaterial(linea)?.Nombre
+                            (@encargoState.GetPrecioUnidad(linea).ToString("0.00") € x @linea.Cantidad)
                         </button>
                     }
                 </div>
@@ -151,18 +158,11 @@
 </div>
 
 @code {
-    // [NUEVO] Defino un registro local para representar cada material con su precio por gramo
-    private record MaterialOpcion(int Id, string Nombre, decimal PrecioPorGramo);
-
     // PROPERTIES
     // Guardo aquí la lista de piezas devuelta por la API
     private ICollection<Pieza3DForListDTO>? piezas { get; set; } = new List<Pieza3DForListDTO>();
     private string? nombreFiltro;
     private string? categoriaFiltro;
-
-    // [NUEVO] Cambio la colección de materiales a List<MaterialOpcion> para guardar ID, nombre y precio por gramo
-    private List<MaterialOpcion> materiales { get; set; } = new();
-    private int materialSeleccionadoId;
 
     // Acceso directo al encargo guardado en mi StateContainer
     private EncargoImpresionForCreateDTO encargo => encargoState.Encargo;
@@ -170,52 +170,27 @@
     private bool encargarButtonDisabled => encargo.LineasEncargo.Count == 0;
     private bool showEncargoCart = false;
 
-    // Guardo nombre y precio por clave "piezaId_materialId" para mostrarlos y quitarlos bien en el carrito
-    private Dictionary<string, (string Nombre, decimal PrecioUnidad)> detalleLineas = new();
-
     // Alterno si se ve o no el carrito lateral
     private void ToggleEncargoCart()
     {
         showEncargoCart = !showEncargoCart;
     }
 
-    // Recupero el nombre y el precio unitario asociados a una línea del encargo
-    private (string Nombre, decimal PrecioUnidad) ObtenerInfoLinea(LineaEncargoForCreateDTO linea)
-    {
-        string clave = $"{linea.Pieza3DID}_{linea.MaterialId}";
-        if (detalleLineas.TryGetValue(clave, out var info))
-        {
-            return info;
-        }
-        return ($"Pieza #{linea.Pieza3DID}", 0m);
-    }
-
-    // Valido el material, calculo el precio unitario y meto la pieza en el StateContainer
+    // [NUEVO] Meto la pieza en el StateContainer con su material por defecto
     private void AddPieza(Pieza3DForListDTO pieza)
     {
-        if (materialSeleccionadoId <= 0)
-        {
-            messageError = "Selecciona un material antes de añadir una pieza.";
-            return;
-        }
-
         messageError = "";
-        decimal precioUnidad = CalcularPrecioUnidad(pieza, materialSeleccionadoId);
-
-        string clave = $"{pieza.Id}_{materialSeleccionadoId}";
-        detalleLineas[clave] = (pieza.Nombre ?? $"Pieza #{pieza.Id}", precioUnidad);
-
-        encargoState.AddPiezaToEncargo(pieza, materialSeleccionadoId, precioUnidad, 1);
+        if (!encargoState.AddPiezaToEncargo(pieza))
+        {
+            // FA 2.2: la pieza no tiene ningún material disponible para imprimirla
+            messageError = $"No hay material disponible para imprimir la pieza {pieza.Nombre}.";
+        }
     }
 
-    // Quito la línea del StateContainer y actualizo su información auxiliar
+    // Quito la línea del StateContainer
     private void RemoveLineaEncargo(LineaEncargoForCreateDTO linea)
     {
-        string clave = $"{linea.Pieza3DID}_{linea.MaterialId}";
-        decimal precioUnidad = detalleLineas.TryGetValue(clave, out var info) ? info.PrecioUnidad : 0m;
-
-        encargoState.RemoveLineaEncargo(linea, precioUnidad);
-        detalleLineas.Remove(clave);
+        encargoState.RemoveLineaEncargo(linea);
 
         if (encargo.LineasEncargo.Count == 0)
         {
@@ -223,31 +198,26 @@
         }
     }
 
-    // [NUEVO] Calculo el precio unitario multiplicando el peso de la pieza por el precio por gramo del material elegido
-    private decimal CalcularPrecioUnidad(Pieza3DForListDTO pieza, int materialId)
+    // [NUEVO] Calculo el precio de una unidad con el material por defecto de la pieza
+    private decimal CalcularPrecioUnidad(Pieza3DForListDTO pieza)
     {
-        var material = materiales.FirstOrDefault(m => m.Id == materialId);
-        decimal precioGramo = material?.PrecioPorGramo ?? 1m;
-        return Convert.ToDecimal(pieza.Peso) * precioGramo;
+        if (pieza.MaterialPorDefecto == null)
+        {
+            return 0m;
+        }
+        return Convert.ToDecimal(pieza.Peso) * Convert.ToDecimal(pieza.MaterialPorDefecto.PrecioPorGramo);
     }
 
-    // [NUEVO] Inicializo aquí la lista de materiales de prueba y selecciono el primero por defecto
-       // Inicializo la lista de materiales con los mismos IDs y precios por gramo que hay en la base de datos
-    // (SeedData de la API), para que el precio del carrito coincida con el que calcula la API al crear el encargo
     protected override async Task OnInitializedAsync()
     {
-        materiales = new List<MaterialOpcion>
-        {
-            new(1, "PLA Premium", 0.03m),
-            new(2, "ABS Resistente", 0.04m)
-        };
-
-        if (materiales.Any())
-        {
-            materialSeleccionadoId = materiales.First().Id;
-        }
-
         await SearchPiezas();
+
+        // [NUEVO] FA 7.4: si venimos del formulario porque faltaba material, muestro el aviso
+        if (!string.IsNullOrEmpty(encargoState.MensajeError))
+        {
+            messageError = encargoState.MensajeError;
+            encargoState.MensajeError = "";
+        }
     }
 
     // Consulto las piezas 3D aplicando los filtros de nombre y categoría si se han rellenado

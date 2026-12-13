@@ -188,11 +188,11 @@ var modelo4 = new Modelo3D { Nombre = "Engranaje de Recambio M3", Categoria = "R
         
 
         // --- NUEVO MÉTODO PARA CREAR PIEZAS 3D Y MATERIALES ---
-        public static void SeedPiezas3D(ApplicationDbContext dbContext) {
+         public static void SeedPiezas3D(ApplicationDbContext dbContext) {
             // Comprobamos si ya existen piezas en la BD para evitar duplicados
             if (!dbContext.Piezas3D.Any()) {
 
-                // 1. Crear Materiales requeridos según el diagrama
+                // 1. Crear los materiales
                 var matPLA = new Material {
                     Nombre = "PLA Premium",
                     PrecioPorGramo = 0.03m,
@@ -205,21 +205,32 @@ var modelo4 = new Modelo3D { Nombre = "Engranaje de Recambio M3", Categoria = "R
                     StockGramos = 3000m
                 };
 
-                dbContext.Materiales.AddRange(matPLA, matABS);
+                // material más barato pero con muy poco stock, para probar los flujos alternativos 2.1 y 2.2
+                var matResina = new Material {
+                    Nombre = "Resina Económica",
+                    PrecioPorGramo = 0.02m,
+                    StockGramos = 50m
+                };
 
-                // 2. Crear Piezas3D asociándolas con sus Materiales y Categorías
+                dbContext.Materiales.AddRange(matPLA, matABS, matResina);
+
+                // 2. Crear las piezas asociándolas con sus materiales válidos y su categoría
+
+                // FA 2.1: la resina es la más barata pero no tiene stock para 120,5 g,
+                // así que su material por defecto será el siguiente más barato (PLA)
                 var pieza1 = new Pieza3D {
                     Nombre = "Soporte para Auriculares",
                     Peso = 120.5m,
                     Categoria = CategoriaPieza.HerramientasYAccesorios,
-                    MaterialesValidos = new HashSet<Material> { matPLA, matABS }
+                    MaterialesValidos = new HashSet<Material> { matPLA, matABS, matResina }
                 };
 
+                // FA 7.3: admite PLA y ABS, así que en el formulario se le puede cambiar el material
                 var pieza2 = new Pieza3D {
                     Nombre = "Figura Dragón Articulado",
                     Peso = 85.0m,
                     Categoria = CategoriaPieza.Decoracion,
-                    MaterialesValidos = new HashSet<Material> { matPLA }
+                    MaterialesValidos = new HashSet<Material> { matPLA, matABS }
                 };
 
                 var pieza3 = new Pieza3D {
@@ -229,13 +240,21 @@ var modelo4 = new Modelo3D { Nombre = "Engranaje de Recambio M3", Categoria = "R
                     MaterialesValidos = new HashSet<Material> { matABS }
                 };
 
-                dbContext.Piezas3D.AddRange(pieza1, pieza2, pieza3);
+                // FA 2.2: solo admite resina y no hay stock suficiente para 400 g,
+                // así que no tendrá material disponible y la web avisará al cliente
+                var pieza4 = new Pieza3D {
+                    Nombre = "Maqueta Catedral",
+                    Peso = 400.0m,
+                    Categoria = CategoriaPieza.MiniaturasYMaquetas,
+                    MaterialesValidos = new HashSet<Material> { matResina }
+                };
+
+                dbContext.Piezas3D.AddRange(pieza1, pieza2, pieza3, pieza4);
 
                 // 3. Guardar cambios en la base de datos
                 dbContext.SaveChanges();
             }
         }
-
         
 
 

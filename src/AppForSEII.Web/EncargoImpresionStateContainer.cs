@@ -15,8 +15,16 @@ public class EncargoImpresionStateContainer
         LineasEncargo = new List<LineaEncargoForCreateDTO>()
     };
 
-    // Importe total acumulado de las piezas añadidas al encargo
-    public decimal PrecioTotal { get; set; }
+    // [NUEVO] Guardo cada pieza añadida (nombre, categoría, peso y materiales válidos) por su id,
+    // para poder mostrar sus datos en las pantallas y calcular su precio
+    public Dictionary<int, Pieza3DForListDTO> PiezasSeleccionadas { get; private set; } = new();
+
+    // [NUEVO] Importe total del encargo: se calcula a partir de las líneas,
+    // así se actualiza solo al cambiar la cantidad o el material
+    public decimal PrecioTotal => Encargo.LineasEncargo.Sum(l => GetPrecioUnidad(l) * l.Cantidad);
+
+    // [NUEVO] Mensaje que se muestra al volver a la selección de piezas cuando falta material (FA 7.4)
+    public string MensajeError { get; set; } = "";
 
     // Evento por si algún componente quiere suscribirse a cambios del estado
     public event Action? OnChange;
@@ -24,46 +32,93 @@ public class EncargoImpresionStateContainer
     // Método auxiliar para invocar OnChange si tiene suscriptores
     private void NotifyStateChanged() => OnChange?.Invoke();
 
-    // Añade una pieza con un material y cantidad si no estaba ya incluida con ese mismo material,
-    // y actualiza el precio total acumulado
-    public void AddPiezaToEncargo(Pieza3DForListDTO pieza, int materialId, decimal precioUnidad, int cantidad = 1)
+    // Añade una pieza con su material por defecto si no estaba ya incluida.
+    // [NUEVO] Devuelve false si la pieza no tiene material disponible (FA 2.2)
+    public bool AddPiezaToEncargo(Pieza3DForListDTO pieza, int cantidad = 1)
     {
-        if (!Encargo.LineasEncargo.Any(l => l.Pieza3DID == pieza.Id && l.MaterialId == materialId))
+        if (pieza.MaterialPorDefecto == null)
+        {
+            return false;
+        }
+
+        if (!Encargo.LineasEncargo.Any(l => l.Pieza3DID == pieza.Id))
         {
             Encargo.LineasEncargo.Add(new LineaEncargoForCreateDTO
             {
                 Cantidad = cantidad,
                 Pieza3DID = pieza.Id,
-                MaterialId = materialId
+                MaterialId = pieza.MaterialPorDefecto.Id
             });
 
-            PrecioTotal += precioUnidad * cantidad;
+            PiezasSeleccionadas[pieza.Id] = pieza;
+            NotifyStateChanged();
         }
+
+        return true;
     }
 
-    // Elimina una línea concreta de la selección y resta su importe del total
-    public void RemoveLineaEncargo(LineaEncargoForCreateDTO linea, decimal precioUnidad)
+    // Elimina una línea concreta de la selección
+    public void RemoveLineaEncargo(LineaEncargoForCreateDTO linea)
     {
         if (Encargo.LineasEncargo.Remove(linea))
         {
-            PrecioTotal -= precioUnidad * linea.Cantidad;
+            PiezasSeleccionadas.Remove(linea.Pieza3DID);
+            NotifyStateChanged();
         }
     }
 
-    // Vacía todas las líneas seleccionadas y reinicia el precio total a 0
+    // [NUEVO] Cambia el material de una línea por otro material válido de su pieza (FA 7.3)
+    public void CambiarMaterial(LineaEncargoForCreateDTO linea, int materialId)
+    {
+        var pieza = GetPieza(linea);
+        if (pieza != null && pieza.MaterialesValidos.Any(m => m.Id == materialId))
+        {
+            linea.MaterialId = materialId;
+            NotifyStateChanged();
+        }
+    }
+
+    // [NUEVO] Devuelve la pieza de una línea
+    public Pieza3DForListDTO? GetPieza(LineaEncargoForCreateDTO linea)
+    {
+        return PiezasSeleccionadas.TryGetValue(linea.Pieza3DID, out var pieza) ? pieza : null;
+    }
+
+    // [NUEVO] Devuelve el material elegido para una línea
+    public MaterialForListDTO? GetMaterial(LineaEncargoForCreateDTO linea)
+    {
+        return GetPieza(linea)?.MaterialesValidos.FirstOrDefault(m => m.Id == linea.MaterialId);
+    }
+
+    // [NUEVO] Precio de una unidad: peso de la pieza por el precio por gramo del material elegido
+    public decimal GetPrecioUnidad(LineaEncargoForCreateDTO linea)
+    {
+        var pieza = GetPieza(linea);
+        var material = GetMaterial(linea);
+        if (pieza == null || material == null)
+        {
+            return 0m;
+        }
+        return Convert.ToDecimal(pieza.Peso) * Convert.ToDecimal(material.PrecioPorGramo);
+    }
+
+    // Vacía todas las líneas seleccionadas
     public void ClearEncargoCart()
     {
         Encargo.LineasEncargo.Clear();
-        PrecioTotal = 0;
+        PiezasSeleccionadas.Clear();
+        NotifyStateChanged();
     }
 
-    // Reinicia el encargo y el total cuando ya se ha completado y guardado el encargo
+    // Reinicia el encargo cuando ya se ha completado y guardado el encargo
     public void EncargoProcessed()
     {
         Encargo = new EncargoImpresionForCreateDTO
         {
             LineasEncargo = new List<LineaEncargoForCreateDTO>()
         };
-        PrecioTotal = 0;
+        PiezasSeleccionadas = new Dictionary<int, Pieza3DForListDTO>();
+        MensajeError = "";
+        NotifyStateChanged();
     }
 }
