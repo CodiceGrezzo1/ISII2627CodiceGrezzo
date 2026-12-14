@@ -23,8 +23,16 @@ namespace AppForSEII.UIT.ReservarImpresora3D
         // Paso 1: el cliente selecciona "Reservar impresora 3D" en el menú
         public void OpenFromMenu()
         {
-            WaitForBeingClickable(By.Id("ReservarImpresora"));
-            _driver.FindElement(By.Id("ReservarImpresora")).Click();
+            // Blazor puede repintar el menú entre buscar el enlace y pulsarlo: se reintenta
+            var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(10));
+            wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+            wait.Until(d =>
+            {
+                var link = d.FindElement(By.Id("ReservarImpresora"));
+                if (!link.Displayed || !link.Enabled) return false;
+                link.Click();
+                return true;
+            });
             WaitForBeingVisible(_filtroNombre);
         }
 
