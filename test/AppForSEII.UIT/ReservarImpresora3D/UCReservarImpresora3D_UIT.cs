@@ -420,5 +420,21 @@ namespace AppForSEII.UIT.ReservarImpresora3D
             Assert.True(detailReserva.CheckLineas(expectedLineas), "La reserva no refleja el tiempo elegido");
             Assert.True(detailReserva.CheckPrecioTotal("50.00 €"), "El precio total no coincide");
         }
+
+        // ---------- Flujo alternativo 2.1: base de datos sin impresoras (ejecución manual) ----------
+
+        [Fact(Skip = "Manual: ejecutar antes 'DELETE FROM ReservasImpresora; DELETE FROM Impresoras3D;' en la BBDD local, sin reiniciar la API")]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_36_AF2_1_NoImpresorasEnBBDD()
+        {
+            // Arrange
+
+            // Act
+            InitialStepsForReservarImpresoras_UIT();
+
+            // Assert
+            Assert.True(listImpresoras.CheckNoImpresorasMessage("No se han encontrado impresoras disponibles."),
+                "No se muestra el aviso con la base de datos sin impresoras");
+        }
     }
 }
