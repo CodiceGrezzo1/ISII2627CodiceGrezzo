@@ -473,5 +473,57 @@ namespace AppForSEII.UIT.CompraModelo3D
             Assert.True(_createPO.CheckErrorIsShown());
             Assert.Contains(_createUrl, _driver.Url);
         }
+        // resumen
+          [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC_PRUEBA_FILTRAR()
+        {
+            // Arrange (igual que en cualquier test)
+            LoginAndGoToList();
+
+            //filtro por categoria
+            _listPO.FilterModelos(categoria: "Decoración");
+            //añado el modelo al carrito
+            _listPO.AddModeloToCart(_jarronNombre);
+           
+           //filtro por nombre otro y lo añado al carrito
+            _listPO.FilterModelos(_dragonNombre);
+            _listPO.AddModeloToCart(_dragonNombre);
+            
+            //para volver para atras
+            _createPO.PressVolver();
+
+            //pulso comprarModelo3D
+            _listPO.ClickMenuComprarModelos3D();
+            
+            Assert.Contains(_listUrl, _driver.Url);
+            Assert.True(_listPO.CheckEmptyCart());
+            //elimino el primer modelo3D
+            
+            _listPO.RemoveModeloFromCart(_jarronNombre);
+            _listPO.ClickBuyButton();
+            _createPO.FillFormularioCompra(_nombre, _apellidos, _correo, _direccion, _descripcion, "Paypal");
+
+            // Act
+            _createPO.PressConfirmarCompra();
+            try
+            {
+                _detailsPO.WaitForBeingVisible(By.XPath("//p[strong[contains(normalize-space(.),'Número de compra')]]"));
+            }
+            catch (WebDriverTimeoutException)
+            {
+                Assert.Fail($"No se llegó al detalle de la compra. Errores en el formulario: {_createPO.GetErrorsText()}");
+            }
+
+            // Assert
+            var esperados = new List<(string nombre, string categoria, string formato, int cantidad, decimal precio, decimal subtotal)>
+            {
+                
+                (_dragonNombre, _dragonCategoria, _dragonFormato, 1, _dragonPrecio, _dragonPrecio )
+            };
+            Assert.True(_detailsPO.CheckModelosComprados(esperados));
+            Assert.True(_detailsPO.CheckDescripcionYPrecioTotal(_descripcion,  _dragonPrecio ));
+        }
     }
+    
 }
