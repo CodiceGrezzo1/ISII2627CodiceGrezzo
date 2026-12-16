@@ -1,3 +1,4 @@
+using System.Security.Cryptography.X509Certificates;
 using AppForSEII.UIT.Shared;
 using Microsoft.Data.SqlClient;
 using OpenQA.Selenium;
@@ -364,6 +365,43 @@ namespace AppForSEII.UIT.EncargoImpresion {
             //y no se pierden las piezas seleccionadas
             Assert.True(_seleccionarPiezasPO.CheckNumPiezasSeleccionadas(1));
         }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+
+         public void UC3_13_FA7_3_Añadirpiezas_eliminar_una_y_seguirconflujoNormal() {
+            //Arrange
+            InitialStepsForEncargoImpresion();
+        var expectedPiezas = new List<string[]> {
+            
+                new string[] { _pieza2Nombre, _materialPLA, _pieza2Categoria, _pieza2Peso, "1" },
+                
+            };
+        
+        //Act
+        _seleccionarPiezasPO.FilterPiezas("",_pieza1Categoria);
+        _seleccionarPiezasPO.SelectPiezas(new List<string>{_pieza1Nombre});
+        
+        _seleccionarPiezasPO.FilterPiezas(_pieza2Nombre,"");
+        _seleccionarPiezasPO.SelectPiezas(new List<string>{_pieza2Nombre});
+
+        _seleccionarPiezasPO.EncargarPiezas();
+
+        IrASeleccionarPiezas();
+
+        _seleccionarPiezasPO.ModifyEncargoCart(_pieza1Id);
+        _seleccionarPiezasPO.EncargarPiezas();
+
+        _crearEncargoPO.FillInEncargoInfo(_nombre, _apellidos, _direccion, _telefono, "Bizum", _descripcion);
+        _crearEncargoPO.PressConfirmarEncargo();
+
+
+         //Assert
+            Assert.True(_detalleEncargoPO.CheckEncargoDetail(_nombre, _apellidos, _direccion, _telefono, "bizum", _descripcion));
+            Assert.True(_detalleEncargoPO.CheckListOfPiezasEncargadas(expectedPiezas));
+            Assert.True(_detalleEncargoPO.CheckTotalPrice("2,55"));
+
+         }
 
     }
 }
