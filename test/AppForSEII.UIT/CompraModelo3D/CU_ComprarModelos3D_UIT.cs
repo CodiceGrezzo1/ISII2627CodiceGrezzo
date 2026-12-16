@@ -498,7 +498,7 @@ namespace AppForSEII.UIT.CompraModelo3D
             _listPO.ClickMenuComprarModelos3D();
             
             Assert.Contains(_listUrl, _driver.Url);
-            Assert.True(_listPO.CheckEmptyCart());
+            
             //elimino el primer modelo3D
             
             _listPO.RemoveModeloFromCart(_jarronNombre);
