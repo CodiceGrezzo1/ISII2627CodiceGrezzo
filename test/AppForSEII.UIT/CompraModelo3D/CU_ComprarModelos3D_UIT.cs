@@ -473,7 +473,7 @@ namespace AppForSEII.UIT.CompraModelo3D
             Assert.True(_createPO.CheckErrorIsShown());
             Assert.Contains(_createUrl, _driver.Url);
         }
-        // resumen
+        
           [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
         public void UC_PRUEBA_FILTRAR()
@@ -491,6 +491,7 @@ namespace AppForSEII.UIT.CompraModelo3D
             _listPO.AddModeloToCart(_dragonNombre);
             
             //para volver para atras
+            _listPO.ClickBuyButton();
             _createPO.PressVolver();
 
             //pulso comprarModelo3D
