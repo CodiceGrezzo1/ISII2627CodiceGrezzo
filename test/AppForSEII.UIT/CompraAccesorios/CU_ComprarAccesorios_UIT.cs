@@ -338,5 +338,44 @@ namespace AppForSEII.UIT.CompraAccesorios
                     SetStockAccesorio(par.Key, par.Value);
             }
         }
+
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_PruebaSprint3()
+        {
+            // Arrange
+            LoginAndGoToList();
+
+            _listPO.SearchAccesorios("", "KitsLimpieza");
+            _listPO.AddAccesorioToCart(_acc3Id, cantidad: 2);cd
+            
+            _listPO.SearchAccesorios("Boquilla","All");
+            _listPO.AddAccesorioToCart(_acc1Id, cantidad: 1);
+            _listPO.ClickBuyButton();
+
+            _createPO.PressModificarAccesorios();
+
+            _listPO.RemoveAccesorioFromCart(_acc3Id);
+            _listPO.ClickBuyButton();
+            _createPO.FillFormularioCompra("Peter", "Jackson", "Calle Universidad 1", "612345678", "TarjetaCredito");
+
+            // Act
+            _createPO.PressConfirmarYPagar();
+
+            // Assert
+            Assert.True(_detailsPO.CheckCompraDetails("Peter", "Jackson", "Calle Universidad 1", "612345678", "TarjetaCredito", "12,5"));
+            var expectedPurchased = new List<string[]>
+            {
+                new[] { _acc1Nombre, _acc1Categoria, _acc1Compatibilidad, "1" }
+            };
+            Assert.True(_detailsPO.CheckPurchasedAccesorios(expectedPurchased));
+        }
+
+
+
+
+
+
     }
 }
