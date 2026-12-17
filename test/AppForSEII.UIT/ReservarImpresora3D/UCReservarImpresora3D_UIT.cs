@@ -436,5 +436,67 @@ namespace AppForSEII.UIT.ReservarImpresora3D
             Assert.True(listImpresoras.CheckNoImpresorasMessage("No se han encontrado impresoras disponibles."),
                 "No se muestra el aviso con la base de datos sin impresoras");
         }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void examenSprint3()
+        {
+            // Arrange
+            var expectedLineas = new List<string[]>
+            {
+                new string[] { Creality[0], Creality[1], Creality[2], Creality[3], "UnaHora", Creality[4], Creality[5], "10.50 €" },
+            };
+
+            // Act
+            InitialStepsForReservarImpresoras_UIT(); 
+
+            listImpresoras.FilterImpresoras(Elegoo[0], "Todos");
+            listImpresoras.CheckListOfImpresoras(new List<string[]> { Elegoo });
+            listImpresoras.AddImpresora(Elegoo[0]);
+            listImpresoras.FilterImpresoras("", "Filamento");
+            listImpresoras.CheckListOfImpresoras(new List<string[]> { Creality, Prusa });
+            listImpresoras.AddImpresora(Creality[0]);
+            listImpresoras.PressReservarImpresoras();
+
+            createReserva.PressModificarImpresoras();
+
+            listImpresoras.RemoveImpresoraFromCart(Elegoo[0]);
+            listImpresoras.PressReservarImpresoras();
+
+            createReserva.FillInReservaInfo(clienteNombre, clienteApellidos, clienteDireccion, "Bizum");
+            createReserva.PressConfirmarReserva();
+            createReserva.PressAceptar();
+
+            //assert
+            Assert.True(detailReserva.CheckDatosReserva(clienteNombre, clienteApellidos, clienteDireccion, "Bizum"));
+            Assert.True(detailReserva.CheckLineas(expectedLineas));
+            Assert.True(detailReserva.CheckPrecioTotal("10.50 €"));
+
+        }
+
+
+
+
+
+
+
+
+
+
     }
-}
+} 
